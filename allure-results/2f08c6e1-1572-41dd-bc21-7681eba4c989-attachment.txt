@@ -1,0 +1,5 @@
+2026-04-23T13:55:34.259Z [info] Open login page
+2026-04-23T13:55:35.403Z [info] Login
+2026-04-23T13:55:35.543Z [info] Go to Employees
+2026-04-23T13:55:36.892Z [info] Assert employees table
+2026-04-23T13:55:36.930Z [info] Assert work time table (fallback locator)

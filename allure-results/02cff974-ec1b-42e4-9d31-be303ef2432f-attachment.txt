@@ -1,0 +1,2 @@
+2026-04-23T14:56:37.635Z [info] Fetch expected data via API (/projects)
+2026-04-23T14:56:38.555Z [info] Open UI and navigate to Projects

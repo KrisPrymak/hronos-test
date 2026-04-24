@@ -1,0 +1,3 @@
+2026-04-23T14:56:37.615Z [info] Fetch expected data via API (/users)
+2026-04-23T14:56:38.569Z [info] Open UI and navigate to Employees
+2026-04-23T14:56:38.639Z [info] Assert that UI table contains API data

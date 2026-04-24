@@ -1,0 +1,2 @@
+2026-04-23T14:56:50.519Z [info] Fetch expected data via API (/time-tracking/my)
+2026-04-23T14:56:51.281Z [info] Open UI and navigate to My Work Time

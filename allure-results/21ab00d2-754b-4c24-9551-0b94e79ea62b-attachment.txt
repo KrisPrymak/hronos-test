@@ -1,0 +1,2 @@
+2026-04-23T14:59:32.555Z [info] Fetch expected data via API (/news)
+2026-04-23T14:59:33.511Z [info] Open UI and navigate to News
