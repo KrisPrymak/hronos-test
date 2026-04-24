@@ -1,0 +1,26 @@
+{
+  "name": "hronos-tests-framework",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test:ui": "playwright test --config=./playwright.config.ts",
+    "test:ui:headed": "playwright test --config=./playwright.config.ts --headed",
+    "test:api": "jest -c ./jest.api.config.ts",
+    "test:unit": "jest",
+    "allure:open": "allure open ./allure-report",
+    "allure:generate": "allure generate ./allure-results --clean -o ./allure-report"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.55.0",
+    "@types/jest": "^30.0.0",
+    "@types/node": "^24.2.1",
+    "@types/supertest": "^6.0.2",
+    "allure-playwright": "^3.3.0",
+    "jest": "^30.0.0",
+    "supertest": "^7.0.0",
+    "ts-node": "^10.9.2",
+    "ts-jest": "^29.2.5",
+    "typescript": "~5.8.3",
+    "winston": "^3.18.0"
+  }
+}
