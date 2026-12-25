@@ -102,7 +102,7 @@ test('мобильный выбор периода помещается и пе�
   const end = page.getByPlaceholder('Конечная дата');
   const popup = page.locator('.ant-picker-dropdown:visible');
   await start.click();
-  await expect(popup).toBeVisible();
+  await expect(popup).toHaveCount(1);
   await fitsHorizontally(popup);
   await popup.locator('td[title="2026-03-01"]').click();
   await expect(popup).toHaveCount(0);
@@ -115,7 +115,7 @@ test('мобильный выбор периода помещается и пе�
     await expect(end).toHaveValue('31.03.2026');
     await expect(page.locator('.ant-picker').first()).toBeVisible();
     await start.click();
-    await expect(popup).toBeVisible();
+    await expect(popup).toHaveCount(1);
     await fitsHorizontally(popup);
     await start.press('Escape');
     await expect(popup).toHaveCount(0);
