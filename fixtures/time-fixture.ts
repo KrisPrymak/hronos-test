@@ -20,8 +20,8 @@ export async function prepareTimeFixture() {
   const users: { id: number; authorization?: string }[] = [];
   let projectId: number | undefined;
 
-  const createMember = async (label: string) => {
-    const credentials = { email: `${label}-${suffix}@example.test`, password: randomUUID() };
+  const createMember = async (label: string, slug: string) => {
+    const credentials = { email: `${slug}-${suffix}@example.test`, password: randomUUID() };
     const response = await api.post('/users').set('Authorization', superAdmin)
       .field('name', label)
       .field('email', credentials.email)
@@ -70,8 +70,8 @@ export async function prepareTimeFixture() {
     const project = await api.post('/projects').set('Authorization', superAdmin)
       .send({ name: projectName }).expect(201);
     projectId = project.body.id as number;
-    const employee = await createMember('Сотрудник А');
-    const colleague = await createMember('Сотрудник Б');
+    const employee = await createMember('Сотрудник А', 'employee');
+    const colleague = await createMember('Сотрудник Б', 'colleague');
 
     const addEntry = async (authorization: string, date: string, hours: number): Promise<TimeEntry> => {
       const response = await api.post('/time-tracking').set('Authorization', authorization)
