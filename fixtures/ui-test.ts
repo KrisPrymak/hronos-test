@@ -19,9 +19,10 @@ export const test = base.extend({
     } finally {
       if (!baseURL) throw new Error('Для покрытия UI требуется baseURL');
       const origin = new URL(baseURL).origin;
-      const entries = (await page.coverage.stopJSCoverage()).filter(({ url }) =>
-        url.startsWith(`${origin}/assets/`),
-      );
+      const coverage = await page.coverage.stopJSCoverage();
+      const entries = coverage
+        .filter(({ url }) => url.startsWith(`${origin}/assets/`))
+        .map(({ url, functions }) => ({ url, functions }));
       await mkdir(coverageDir, { recursive: true });
       await writeFile(join(coverageDir, `${testInfo.testId}-${testInfo.retry}.json`), JSON.stringify(entries));
     }

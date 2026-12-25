@@ -48,11 +48,14 @@ if (layer === 'backend') {
   report.options.entryFilter = ({ url }) => url.startsWith(distUrl);
   await report.addFromDir(raw);
 } else {
+  const sources = new Map();
   for (const file of (await readdir(raw)).filter((name) => name.endsWith('.json')).sort()) {
     const entries = JSON.parse(await readFile(join(raw, file), 'utf8'));
     for (const entry of entries) {
-      // The exact same bundle and source map are available from the preview build on disk.
-      entry.url = pathToFileURL(join(project, 'dist/assets', basename(new URL(entry.url).pathname))).href;
+      const bundle = join(project, 'dist/assets', basename(new URL(entry.url).pathname));
+      if (!sources.has(bundle)) sources.set(bundle, await readFile(bundle, 'utf8'));
+      entry.url = pathToFileURL(bundle).href;
+      entry.source = sources.get(bundle);
     }
     await report.add(entries);
   }
