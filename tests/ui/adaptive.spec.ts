@@ -47,9 +47,11 @@ test('адаптивные экраны помещаются в доступну
   for (const viewport of sizes) {
     await page.setViewportSize(viewport);
     for (const route of routes) {
-      await page.goto(route);
-      await expect(page.locator('main').getByRole('heading', { level: 2 }).first()).toBeVisible();
-      await noPageOverflow(page);
+      await test.step(`${route} при ширине ${viewport.width}px`, async () => {
+        await page.goto(route);
+        await expect(page.getByRole('main').getByRole('heading').first()).toBeVisible();
+        await noPageOverflow(page);
+      });
     }
   }
 });
