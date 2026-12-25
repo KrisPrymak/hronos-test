@@ -24,3 +24,25 @@ it('группирует часы сотрудника по проекту и у
     await fixture.cleanup();
   }
 });
+
+it('сохраняет историю табеля после архивации проекта', async () => {
+  const fixture = await prepareTimeFixture();
+  const { api, superAdmin, employee, projectId, projectName, addEntry } = fixture;
+  try {
+    await addEntry(employee.authorization, '2026-04-01', 4);
+    await api.delete(`/projects/${projectId}`).set('Authorization', superAdmin).expect(200);
+    const projects = await api.get('/projects').set('Authorization', superAdmin).expect(200);
+    expect(projects.body).not.toContainEqual(expect.objectContaining({ id: projectId }));
+
+    const history = await api.get('/time-tracking/my').set('Authorization', employee.authorization).expect(200);
+    expect(history.body).toEqual([
+      expect.objectContaining({ hours: 4, project: expect.objectContaining({ name: projectName }) }),
+    ]);
+
+    const report = await api.get('/reports/time-tracking/json').set('Authorization', superAdmin)
+      .query({ from: '2026-04-01', to: '2026-04-01' }).expect(200);
+    expect(report.body).toContainEqual(expect.objectContaining({ projectId, project: projectName, hours: 4 }));
+  } finally {
+    await fixture.cleanup();
+  }
+});

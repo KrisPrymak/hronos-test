@@ -56,7 +56,11 @@ export async function prepareTimeFixture() {
     }
     if (projectId !== undefined) {
       try {
-        await api.delete(`/projects/${projectId}`).set('Authorization', superAdmin).expect(200);
+        await api.delete(`/projects/${projectId}`).set('Authorization', superAdmin).expect((response) => {
+          if (response.status !== 200 && response.status !== 404) {
+            throw new Error(`Очистка проекта вернула HTTP ${response.status}`);
+          }
+        });
       } catch (error) {
         failures.push(error);
       }
@@ -79,7 +83,7 @@ export async function prepareTimeFixture() {
       return response.body;
     };
 
-    return { api, projectId, projectName, employee, colleague, addEntry, cleanup };
+    return { api, superAdmin, projectId, projectName, employee, colleague, addEntry, cleanup };
   } catch (error) {
     try {
       await cleanup();
