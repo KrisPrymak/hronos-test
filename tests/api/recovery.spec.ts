@@ -37,8 +37,16 @@ mailTest('возвращает одинаковый ответ для извес
     const [email] = await readMail(identity.email);
     const token = new URL(email.text.match(/https?:\/\/[^\s]+/)![0]).searchParams.get('token');
     const changed = { email: identity.email, password: randomUUID() };
-    await api.post('/auth/reset-password').send({ token, newPassword: changed.password }).expect(200);
-    await loginViaApi(api, changed);
+    const competingPassword = randomUUID();
+    const attempts = await Promise.all([
+      api.post('/auth/reset-password').send({ token, newPassword: changed.password }),
+      api.post('/auth/reset-password').send({ token, newPassword: competingPassword }),
+    ]);
+    expect(attempts.map(({ status }) => status).sort()).toEqual([200, 400]);
+    const winner = attempts[0].status === 200 ? changed.password : competingPassword;
+    const loser = attempts[0].status === 200 ? competingPassword : changed.password;
+    await loginViaApi(api, { email: identity.email, password: winner });
+    await api.post('/auth/login').send({ email: identity.email, password: loser }).expect(401);
   } finally {
     await api.delete(`/users/${employee.body.id}`).set('Authorization', staffAuth).expect(200);
   }
