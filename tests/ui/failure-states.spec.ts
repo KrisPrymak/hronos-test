@@ -61,3 +61,31 @@ test('при отсутствии записей разделы показыва
     await expect(page.getByText(message, { exact: true })).toBeVisible();
   }
 });
+
+test('новости и проекты позволяют повторить запрос после сбоя', async ({ page }) => {
+  const login = new LoginPage(page);
+  await login.open();
+  await login.login(testData.users.user.email, testData.users.user.password);
+  await expect(page.getByRole('heading', { name: /Добро пожаловать/ })).toBeVisible();
+
+  for (const [path, failure, empty] of [
+    ['/news', 'Не удалось загрузить новости', 'Новостей пока нет'],
+    ['/projects', 'Не удалось загрузить проекты', 'Проекты не найдены'],
+  ]) {
+    let unavailable = true;
+    const endpoint = new RegExp(`${path}(?:\\?|$)`);
+    await page.route(endpoint, async (route) => {
+      if (route.request().resourceType() !== 'xhr') return route.fallback();
+      await route.fulfill(unavailable ? { status: 503 } : { json: [] });
+    });
+    await page.goto(path);
+    await expect(page.getByRole('alert')).toContainText(failure);
+    await expect(page.getByText(empty, { exact: true })).toHaveCount(0);
+
+    unavailable = false;
+    await page.getByRole('button', { name: 'Повторить' }).click();
+    await expect(page.getByText(empty, { exact: true })).toBeVisible();
+    await expect(page.getByRole('alert')).toHaveCount(0);
+    await page.unroute(endpoint);
+  }
+});
