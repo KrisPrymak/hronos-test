@@ -1,0 +1,46 @@
+import { expect, test as base, type Page } from '@playwright/test';
+
+import { prepareTimeFixture } from '../../fixtures/time-fixture';
+import { LoginPage } from '../../pages/login.page';
+import { MyWorkTimePage } from '../../pages/my-work-time.page';
+
+type Fixture = Awaited<ReturnType<typeof prepareTimeFixture>>;
+
+const test = base.extend<{ timeFixture: Fixture }>({
+  timeFixture: async ({}, use) => {
+    const fixture = await prepareTimeFixture();
+    try {
+      await use(fixture);
+    } finally {
+      await fixture.cleanup();
+    }
+  },
+});
+
+async function openPersonalTimesheet(page: Page, employee: Fixture['employee']) {
+  const login = new LoginPage(page);
+  await login.open();
+  await login.login(employee.email, employee.password);
+  const timesheet = new MyWorkTimePage(page);
+  await timesheet.openFromMenu();
+  return timesheet;
+}
+
+test('личный табель показывает свою строку и считает часы с первого дня месяца', async ({ page, timeFixture }) => {
+  const { employee, colleague, addEntry, projectName } = timeFixture;
+  await addEntry(employee.authorization, '2026-03-02', 2.25);
+  await addEntry(employee.authorization, '2026-04-02', 5);
+  await addEntry(colleague.authorization, '2026-03-02', 7);
+  await page.clock.setFixedTime(new Date('2026-03-02T12:00:00Z'));
+
+  const timesheet = await openPersonalTimesheet(page, employee);
+  const currentRow = timesheet.table.getByRole('row').filter({
+    has: page.getByRole('cell', { name: '02.03.2026', exact: true }),
+  });
+  await expect(currentRow).toHaveCount(1);
+  await expect(currentRow).toContainText(projectName);
+  await expect(currentRow).toContainText('2,25 ч');
+  await expect(timesheet.table.getByRole('cell', { name: '7 ч', exact: true })).toHaveCount(0);
+  await expect(page.locator('.ant-statistic').filter({ hasText: 'На этой неделе' })).toContainText('2,25');
+  await expect(page.locator('.ant-statistic').filter({ hasText: 'В этом месяце' })).toContainText('2,25');
+});
