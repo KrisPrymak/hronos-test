@@ -8,8 +8,8 @@ export class LoginPage {
 
   constructor(page: Page) {
     this.page = page;
-    this.emailInput = page.getByRole('textbox').first();
-    this.passwordInput = page.getByRole('textbox').nth(1);
+    this.emailInput = page.getByLabel('Email', { exact: true });
+    this.passwordInput = page.getByLabel('Пароль', { exact: true });
     this.submitButton = page.getByRole('button', { name: /войти|login|sign in/i });
   }
 
