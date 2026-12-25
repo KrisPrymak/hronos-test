@@ -17,14 +17,16 @@ export const test = base.extend({
     try {
       await use(page);
     } finally {
-      if (!baseURL) throw new Error('Для покрытия UI требуется baseURL');
-      const origin = new URL(baseURL).origin;
-      const coverage = await page.coverage.stopJSCoverage();
-      const entries = coverage
-        .filter(({ url }) => url.startsWith(`${origin}/assets/`))
-        .map(({ url, functions }) => ({ url, functions }));
-      await mkdir(coverageDir, { recursive: true });
-      await writeFile(join(coverageDir, `${testInfo.testId}-${testInfo.retry}.json`), JSON.stringify(entries));
+      if (testInfo.status === 'passed') {
+        if (!baseURL) throw new Error('Для покрытия UI требуется baseURL');
+        const origin = new URL(baseURL).origin;
+        const coverage = await page.coverage.stopJSCoverage();
+        const entries = coverage
+          .filter(({ url }) => url.startsWith(`${origin}/assets/`))
+          .map(({ url, functions }) => ({ url, functions }));
+        await mkdir(coverageDir, { recursive: true });
+        await writeFile(join(coverageDir, `${testInfo.testId}-${testInfo.retry}.json`), JSON.stringify(entries));
+      }
     }
   },
 });
