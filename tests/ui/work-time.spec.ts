@@ -44,3 +44,29 @@ test('личный табель показывает свою строку и с
   await expect(page.locator('.ant-statistic').filter({ hasText: 'На этой неделе' })).toContainText('2,25');
   await expect(page.locator('.ant-statistic').filter({ hasText: 'В этом месяце' })).toContainText('2,25');
 });
+
+test('сотрудник может добавить, изменить и удалить запись через формы', async ({ page, timeFixture }) => {
+  const { api, employee, projectName } = timeFixture;
+  const timesheet = await openPersonalTimesheet(page, employee);
+  await expect(page.getByText('Нет записей времени. Добавьте первую запись!')).toBeVisible();
+
+  await page.getByRole('button', { name: 'Добавить запись', exact: true }).click();
+  const create = page.getByRole('dialog', { name: 'Добавить запись времени' });
+  await create.getByRole('combobox', { name: 'Проект' }).click();
+  await page.getByRole('option', { name: projectName, exact: true }).click();
+  await create.getByRole('spinbutton', { name: 'Количество часов' }).fill('3.75');
+  await create.getByRole('button', { name: 'Создать', exact: true }).click();
+  await expect(timesheet.table.getByRole('cell', { name: '3,75 ч', exact: true })).toBeVisible();
+
+  await timesheet.table.getByRole('button', { name: 'Редактировать запись' }).click();
+  const edit = page.getByRole('dialog', { name: 'Редактировать запись времени' });
+  await edit.getByRole('spinbutton', { name: 'Количество часов' }).fill('4.25');
+  await edit.getByRole('button', { name: 'Сохранить', exact: true }).click();
+  await expect(timesheet.table.getByRole('cell', { name: '4,25 ч', exact: true })).toBeVisible();
+
+  await timesheet.table.getByRole('button', { name: 'Удалить запись' }).click();
+  await page.getByRole('button', { name: 'Удалить', exact: true }).click();
+  await expect(page.getByText('Нет записей времени. Добавьте первую запись!')).toBeVisible();
+  const response = await api.get('/time-tracking/my').set('Authorization', employee.authorization).expect(200);
+  expect(response.body).toEqual([]);
+});
