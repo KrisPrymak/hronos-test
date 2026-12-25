@@ -117,7 +117,7 @@ test('мобильный выбор периода помещается и пе�
     await start.click();
     await expect(popup).toBeVisible();
     await fitsHorizontally(popup);
-    await page.getByText('Рабочее время за период', { exact: true }).click();
+    await start.press('Escape');
     await expect(popup).toHaveCount(0);
     await noPageOverflow(page);
   }
