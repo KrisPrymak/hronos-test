@@ -117,6 +117,7 @@ jobs:
         run: |
           npm ci
           npm run typecheck
+          HRONOS_BACKEND_ROOT="$GITHUB_WORKSPACE/backend" NODE_V8_COVERAGE="$HRONOS_BACKEND_COVERAGE_DIR" npm run test:unit
           npx playwright install --with-deps chromium
           npm run test:api -- --runInBand
           npm run test:ui -- --workers=2
