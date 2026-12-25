@@ -2,43 +2,34 @@ import { expect, test } from '@playwright/test';
 import { testData } from '../../fixtures/test-data';
 import { EmployeesPage } from '../../pages/employees.page';
 import { LoginPage } from '../../pages/login.page';
-import { logger } from '../../utils/logger';
 
-test.describe('UI↔API: интеграция админ-панели и REST', () => {
-  test('переход в "Сотрудники" вызывает запрос к API и получает 200', async ({ page }) => {
-    const apiHost = new URL(testData.apiBaseUrl).host;
+test('таблица сотрудников отображает строку из ответа API', async ({ page }) => {
+  const apiOrigin = new URL(testData.apiBaseUrl).origin;
+  const loginPage = new LoginPage(page);
+  await loginPage.open();
+  await loginPage.login(testData.users.user.email, testData.users.user.password);
 
-    const loginPage = new LoginPage(page);
-    await loginPage.open();
-    await loginPage.login(testData.users.admin.email, testData.users.admin.password);
-
-    const employeesPage = new EmployeesPage(page);
-
-    logger.info('Wait API response while opening Employees');
-    const responsePromise = page.waitForResponse((resp) => {
-      const url = resp.url();
-      if (!url.includes(apiHost)) return false;
-      // в swagger эндпоинт сотрудников - /users
-      if (!url.includes('/users')) return false;
-      return resp.request().method() === 'GET' && (resp.status() === 200 || resp.status() === 304);
-    });
-
-    await employeesPage.openFromMenu();
-
-    const apiResponse = await responsePromise;
-    expect(apiResponse.ok() || apiResponse.status() === 304).toBe(true);
-
-    const contentType = apiResponse.headers()['content-type'] ?? '';
-    expect(contentType).toMatch(/application\/json|text\/html/i);
-
-    // Если API отдает JSON — проверим, что тело непустое.
-    if (contentType.includes('application/json')) {
-      const body = await apiResponse.json();
-      expect(body).toBeDefined();
-    }
-
-    await employeesPage.expectTableVisible();
-    await expect(employeesPage.table.first()).toBeVisible();
+  const employees = new EmployeesPage(page);
+  const responsePromise = page.waitForResponse((response) => {
+    const url = new URL(response.url());
+    return url.origin === apiOrigin && url.pathname === '/users' &&
+      url.searchParams.get('page') === '1' && url.searchParams.get('limit') === '10' &&
+      response.request().method() === 'GET';
   });
-});
+  await employees.openFromMenu();
 
+  const response = await responsePromise;
+  expect(response.status()).toBe(200);
+  expect(response.headers()['content-type']).toMatch(/^application\/json\b/);
+  const payload = await response.json();
+  expect(payload).toEqual({
+    users: expect.any(Array), total: expect.any(Number),
+    page: 1, limit: 10, totalPages: expect.any(Number),
+  });
+  expect(payload.users.length).toBeGreaterThan(0);
+  for (const user of payload.users) {
+    await expect(employees.table.getByRole('row').filter({
+      has: page.getByRole('cell', { name: user.email, exact: true }),
+    })).toContainText(user.name);
+  }
+});

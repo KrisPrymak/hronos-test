@@ -1,0 +1,116 @@
+name: Проверки Хроноса
+
+on:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      backend_ref:
+        description: Ветка, тег или SHA бэкенда
+        default: main
+      frontend_ref:
+        description: Ветка, тег или SHA фронтенда
+        default: main
+
+permissions:
+  contents: read
+
+jobs:
+  integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:14
+        env:
+          POSTGRES_USER: hronos_test
+          POSTGRES_PASSWORD: local-ci-only
+          POSTGRES_DB: hronos_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U hronos_test -d hronos_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DB_HOST: 127.0.0.1
+      DB_USERNAME: hronos_test
+      DB_PASSWORD: local-ci-only
+      DB_DATABASE: hronos_test
+      HOST: 127.0.0.1
+      PORT: 3001
+      API_BASE_URL: http://127.0.0.1:3001
+      UI_BASE_URL: http://127.0.0.1:4173
+      VITE_API_URL: http://127.0.0.1:3001
+      SUPERADMIN_EMAIL: super-admin@example.test
+      ADMIN_EMAIL: admin@example.test
+      USER_EMAIL: employee@example.test
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: tests
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: KrisPrymak/hronos-be
+          ref: ${{ inputs.backend_ref || vars.HRONOS_BE_REF || 'main' }}
+          token: ${{ secrets.HRONOS_CHECKOUT_TOKEN || github.token }}
+          path: backend
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: KrisPrymak/hronos-fe
+          ref: ${{ inputs.frontend_ref || vars.HRONOS_FE_REF || 'main' }}
+          token: ${{ secrets.HRONOS_CHECKOUT_TOKEN || github.token }}
+          path: frontend
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: '**/package-lock.json'
+      - name: Создать временные секреты тестового окружения
+        run: |
+          for name in JWT_SECRET SUPERADMIN_PASSWORD ADMIN_PASSWORD USER_PASSWORD; do
+            value=$(openssl rand -hex 32)
+            echo "::add-mask::$value"
+            echo "$name=$value" >> "$GITHUB_ENV"
+          done
+      - name: Проверить и запустить бэкенд
+        working-directory: backend
+        run: |
+          npm ci
+          npm run build
+          npm test -- --runInBand
+          npm run migration:run
+          npm run seed:test
+          npm run start:prod > "$RUNNER_TEMP/hronos-backend.log" 2>&1 &
+      - name: Проверить и запустить фронтенд
+        working-directory: frontend
+        run: |
+          npm ci
+          npm run lint
+          npm run build
+          npm run preview -- --host 127.0.0.1 --port 4173 --strictPort > "$RUNNER_TEMP/hronos-frontend.log" 2>&1 &
+      - name: Дождаться готовности приложений
+        run: |
+          curl --retry 20 --retry-connrefused --retry-delay 1 --max-time 3 --fail --silent --output /dev/null "$API_BASE_URL/"
+          curl --retry 20 --retry-connrefused --retry-delay 1 --max-time 3 --fail --silent --output /dev/null "$UI_BASE_URL/"
+      - name: Запустить API и UI автотесты
+        working-directory: tests
+        run: |
+          npm ci
+          npm run typecheck
+          npx playwright install --with-deps chromium
+          npm run test:api -- --runInBand
+          npm run test:ui -- --workers=2
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: hronos-test-results
+          path: |
+            tests/playwright-report/
+            tests/allure-results/
+            ${{ runner.temp }}/hronos-backend.log
+            ${{ runner.temp }}/hronos-frontend.log
+          if-no-files-found: ignore

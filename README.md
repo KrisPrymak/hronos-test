@@ -7,7 +7,7 @@
 
 ## Что нужно перед запуском
 
-- Node.js 20+ (рекомендуется LTS)
+- Node.js 22+ (рекомендуется LTS)
 - npm 10+
 
 Проверка версий:
@@ -31,29 +31,14 @@ npm -v
    npx playwright install chromium
    ```
 
-3. (Опционально) создайте `.env` и задайте свои переменные окружения.
+3. Скопируйте `.env.example` в `.env` и заполните реквизиты изолированного тестового окружения.
 
 4. Запустите нужные тесты (см. раздел ниже).
 
 ## Переменные окружения
 
-Проект работает с дефолтными значениями, но для реального окружения лучше переопределить их в `.env` или в CI.
-
-```bash
-UI_BASE_URL=https://hronos-fe.vercel.app
-API_BASE_URL=https://hronos-be.vercel.app
-
-SUPERADMIN_EMAIL=superadmin@hronos.com
-SUPERADMIN_PASSWORD=password111
-
-ADMIN_EMAIL=maria_ivanova_admin@hronos.com
-ADMIN_PASSWORD=password111
-
-USER_EMAIL=anton_petrov_user@hronos.com
-USER_PASSWORD=password111
-
-LOG_LEVEL=info
-```
+Для запуска обязательны адреса используемых сервисов и реквизиты задействованных тестовых аккаунтов.
+Значения из окружения процесса имеют приоритет над `.env`. В CI передавайте пароли через секреты.
 
 ## Команды
 
@@ -75,10 +60,10 @@ LOG_LEVEL=info
   npm run test:api
   ```
 
-- Unit-тесты:
+- Проверка типов:
 
   ```bash
-  npm run test:unit
+  npm run typecheck
   ```
 
 ## Allure отчеты
@@ -97,3 +82,15 @@ npm run allure:open
 - `pages` — Page Object'ы
 - `fixtures` — тестовые данные и конфигурация
 - `utils` — утилиты (логгер, env, API-клиент)
+
+## Сквозная проверка в GitHub Actions
+
+Workflow «Проверки Хроноса» поднимает отдельную PostgreSQL, применяет миграции,
+создаёт синтетические аккаунты и запускает API и UI. Для ручного запуска можно
+выбрать ветку, тег или SHA бэкенда и фронтенда. Для pull request используются
+`HRONOS_BE_REF` и `HRONOS_FE_REF` из Actions Variables либо `main`.
+
+Если checkout связанных репозиториев требует отдельной авторизации, добавьте
+`HRONOS_CHECKOUT_TOKEN` с правами чтения этих репозиториев. Для локального
+прогона примените миграции и запустите `npm run seed:test` в бэкенде на новой
+изолированной базе с реквизитами из `.env.example`.

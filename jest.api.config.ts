@@ -8,8 +8,7 @@ const config: Config = {
     '^.+\\.(t|j)s$': ['ts-jest', { tsconfig: '<rootDir>/tsconfig.json' }]
   },
   moduleFileExtensions: ['ts', 'js', 'json'],
-  verbose: true,
-  forceExit: true
+  verbose: true
 };
 
 export default config;

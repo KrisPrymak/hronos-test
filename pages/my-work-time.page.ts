@@ -7,20 +7,17 @@ export class MyWorkTimePage {
 
   constructor(page: Page) {
     this.page = page;
-    this.myWorkTimeMenuItem = page
-      .getByRole('menuitem', { name: /мое рабочее время|work time|time/i })
-      .or(page.locator('.ant-menu-item').filter({ hasText: /мое рабочее время|work time|time/i }))
-      .or(page.getByText(/Мое рабочее время/i));
+    this.myWorkTimeMenuItem = page.getByRole('menuitem', { name: /Мое рабочее время$/ });
+    this.table = page.getByRole('table').filter({ has: page.getByRole('columnheader', { name: 'Часы' }) });
 
-    this.table = page.locator('.ant-table').or(page.locator('table'));
   }
 
   async openFromMenu(): Promise<void> {
-    await this.myWorkTimeMenuItem.first().click();
+    await this.myWorkTimeMenuItem.click();
   }
 
   async expectTableVisible(): Promise<void> {
-    await this.table.first().waitFor({ state: 'visible' });
+    await this.table.waitFor({ state: 'visible' });
   }
 }
 
