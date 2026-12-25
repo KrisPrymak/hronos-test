@@ -17,9 +17,11 @@ export default defineConfig({
   ],
   use: {
     baseURL,
+    actionTimeout: 10_000,
+    navigationTimeout: 15_000,
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
-    video: 'retain-on-failure'
+    video: process.env.HRONOS_UI_COVERAGE_DIR ? 'off' : 'retain-on-failure'
   },
   projects: [
     {
