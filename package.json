@@ -6,7 +6,7 @@
     "test:ui": "playwright test --config=./playwright.config.ts",
     "test:ui:headed": "playwright test --config=./playwright.config.ts --headed",
     "test:api": "jest -c ./jest.api.config.ts",
-    "test:unit": "jest",
+    "typecheck": "tsc --noEmit",
     "allure:open": "allure open ./allure-report",
     "allure:generate": "allure generate ./allure-results --clean -o ./allure-report"
   },

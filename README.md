@@ -60,10 +60,10 @@ npm -v
   npm run test:api
   ```
 
-- Unit-тесты:
+- Проверка типов:
 
   ```bash
-  npm run test:unit
+  npm run typecheck
   ```
 
 ## Allure отчеты
