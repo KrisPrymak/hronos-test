@@ -1,0 +1,103 @@
+import { randomUUID } from 'node:crypto';
+
+import type { Locator, Page } from '@playwright/test';
+
+import { testData } from '../../fixtures/test-data';
+import { expect, test } from '../../fixtures/ui-test';
+import { LoginPage } from '../../pages/login.page';
+import { loginViaApi, sessionFor } from '../../utils/api-auth';
+import { createApiClient } from '../../utils/api-client';
+
+const api = createApiClient(testData.apiBaseUrl);
+
+async function choose(page: Page, form: Page | Locator, label: string, value: string) {
+  await form.getByRole('combobox', { name: label, exact: true }).click();
+  await page.getByText(value, { exact: true }).filter({ visible: true }).last().click();
+}
+
+test('регистрация из браузера создаёт сотрудника и открывает его кабинет', async ({ page }) => {
+  const name = `Новый сотрудник ${randomUUID().slice(0, 8)}`;
+  const email = `${randomUUID()}@example.test`;
+  const password = randomUUID();
+  const superAdmin = sessionFor(await loginViaApi(api, testData.users.superAdmin));
+  let id: number | undefined;
+
+  try {
+    await page.goto('/register');
+    await expect(page.getByRole('heading', { name: 'Регистрация' })).toBeVisible();
+    await page.getByLabel('Имя', { exact: true }).fill(name);
+    await page.getByLabel('Email', { exact: true }).fill(email);
+    await page.getByLabel('Пароль', { exact: true }).fill(password);
+    await page.getByLabel('Подтверждение пароля', { exact: true }).fill('incorrect');
+    await choose(page, page, 'Отдел', 'Тестовый отдел');
+    await choose(page, page, 'Должность', 'Тестовая должность');
+    const submit = page.getByRole('button', { name: 'Зарегистрироваться' });
+    await submit.click();
+    await expect(page.getByText('Пароли не совпадают')).toBeVisible();
+    await page.getByLabel('Подтверждение пароля', { exact: true }).fill(password);
+    await submit.click();
+    await expect(page.getByRole('heading', { name: /Добро пожаловать/ })).toBeVisible();
+
+    const { body: users } = await api.get('/users').set('Authorization', superAdmin).expect(200);
+    const created = users.find((user: { email: string }) => user.email === email);
+    expect(created).toMatchObject({ name, email, role: 'user' });
+    id = created.id;
+    await page.goto('/profile');
+    await expect(page.getByRole('heading', { name })).toBeVisible();
+  } finally {
+    if (id !== undefined) await api.delete(`/users/${id}`).set('Authorization', superAdmin).expect(200);
+  }
+});
+
+test('суперадминистратор создаёт, редактирует и архивирует сотрудника через панель', async ({ page }) => {
+  const name = `Сотрудник панели ${randomUUID().slice(0, 8)}`;
+  const email = `${randomUUID()}@example.test`;
+  const password = randomUUID();
+  const superAdmin = sessionFor(await loginViaApi(api, testData.users.superAdmin));
+  let id: number | undefined;
+
+  try {
+    const login = new LoginPage(page);
+    await login.open();
+    await login.login(testData.users.superAdmin.email, testData.users.superAdmin.password);
+    await expect(page.getByRole('heading', { name: /Добро пожаловать/ })).toBeVisible();
+    await page.goto('/admin/users');
+    await expect(page.getByRole('heading', { name: 'Управление пользователями' })).toBeVisible();
+    await page.getByRole('button', { name: 'Создать пользователя' }).click();
+    const create = page.getByRole('dialog', { name: 'Создать пользователя' });
+    await create.getByLabel('Имя', { exact: true }).fill(name);
+    await create.getByLabel('Электронная почта', { exact: true }).fill(email);
+    await create.getByLabel('Пароль', { exact: true }).fill(password);
+    await choose(page, create, 'Департамент', 'Тестовый отдел');
+    await choose(page, create, 'Должность', 'Тестовая должность');
+    const response = page.waitForResponse((response) =>
+      new URL(response.url()).pathname === '/users' && response.request().method() === 'POST',
+    );
+    await create.getByRole('button', { name: 'Создать', exact: true }).click();
+    const created = await response;
+    expect(created.status()).toBe(201);
+    id = (await created.json()).id;
+    const endpoint = `/users/${id}`;
+    const card = page.locator('.ant-card').filter({ has: page.getByText(name, { exact: true }) });
+    await card.getByRole('img', { name: 'edit' }).click();
+    const edit = page.getByRole('dialog', { name: 'Редактировать пользователя' });
+    const updatedName = `${name} (обновлено)`;
+    await edit.getByLabel('Имя', { exact: true }).fill(updatedName);
+    await edit.getByRole('button', { name: 'Сохранить', exact: true }).click();
+    await expect(edit).toBeHidden();
+    expect((await api.get(endpoint).set('Authorization', superAdmin).expect(200)).body.name).toBe(updatedName);
+
+    const updatedCard = page.locator('.ant-card').filter({ has: page.getByText(updatedName, { exact: true }) });
+    await updatedCard.getByRole('img', { name: 'delete' }).click();
+    await page.getByRole('button', { name: 'Архивировать', exact: true }).click();
+    await expect(updatedCard).toHaveCount(0);
+    await api.get(endpoint).set('Authorization', superAdmin).expect(404);
+    await api.post('/auth/login').send({ email, password }).expect(401);
+    id = undefined;
+  } finally {
+    if (id !== undefined) {
+      const { status } = await api.delete(`/users/${id}`).set('Authorization', superAdmin);
+      expect([200, 404]).toContain(status);
+    }
+  }
+});
