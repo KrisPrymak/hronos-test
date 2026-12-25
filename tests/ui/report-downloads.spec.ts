@@ -44,12 +44,22 @@ test('администратор скачивает отчёты по проек
   }
 });
 
-test('пустой PDF-отчёт предупреждает об отсутствии данных', async ({ page }) => {
+test('пустой набор сохраняется в JSON и не создаёт PDF', async ({ page }) => {
   await page.route('**/reports/feedback/json', (route) => route.fulfill({ json: [] }));
   const login = new LoginPage(page);
   await login.open();
   await login.login(testData.users.admin.email, testData.users.admin.password);
   await page.getByRole('menuitem', { name: /Отчеты$/ }).click();
+  const jsonEvent = page.waitForEvent('download');
+  await page.getByRole('button', { name: /Фидбек JSON$/ }).click();
+  const file = await jsonEvent;
+  expect(JSON.parse(await readFile(await file.path(), 'utf8'))).toEqual([]);
+
+  const pdfEvent = page.waitForEvent('download', { timeout: 1_000 })
+    .then(() => true, (error: Error) => {
+      if (error.name !== 'TimeoutError') throw error;
+      return false;
+    });
   await page.getByRole('button', { name: /Фидбек PDF$/ }).click();
-  await expect(page.getByText('Нет данных для экспорта', { exact: true })).toBeVisible();
+  expect(await pdfEvent).toBe(false);
 });

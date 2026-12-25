@@ -52,9 +52,9 @@ for (const catalog of catalogs) {
       const card = page.locator('.ant-card').filter({ has: page.getByText(name, { exact: true }) });
       await card.getByRole('img', { name: 'edit' }).click();
       const edit = page.getByRole('dialog', { name: catalog.edit });
-      const editName = catalog.path === 'positions'
-        ? edit.getByPlaceholder('Например: Frontend разработчик')
-        : edit.getByLabel(catalog.field);
+      const editPlaceholder = catalog.path === 'positions' ? 'Например: Frontend разработчик'
+        : catalog.path === 'news' ? 'Введите заголовок новости' : undefined;
+      const editName = editPlaceholder ? edit.getByPlaceholder(editPlaceholder) : edit.getByLabel(catalog.field);
       await expect(editName).toHaveValue(name);
       await editName.fill(updated);
       await edit.getByRole('button', { name: 'Сохранить', exact: true }).click();
@@ -126,9 +126,9 @@ for (const catalog of catalogs) {
       const card = page.locator('.ant-card').filter({ has: page.getByText(name, { exact: true }) });
       await card.getByRole('img', { name: 'edit' }).click();
       const edit = page.getByRole('dialog', { name: catalog.edit });
-      const editName = catalog.path === 'positions'
-        ? edit.getByPlaceholder('Например: Frontend разработчик')
-        : edit.getByLabel(catalog.field);
+      const editPlaceholder = catalog.path === 'positions' ? 'Например: Frontend разработчик'
+        : catalog.path === 'news' ? 'Введите заголовок новости' : undefined;
+      const editName = editPlaceholder ? edit.getByPlaceholder(editPlaceholder) : edit.getByLabel(catalog.field);
       await editName.fill(name + ' (не сохранено)');
       await edit.getByRole('button', { name: 'Сохранить', exact: true }).click();
       await expect(page.getByText('Не выполнена операция PUT', { exact: true }).first()).toBeVisible();
