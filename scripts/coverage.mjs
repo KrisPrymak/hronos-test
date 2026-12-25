@@ -65,3 +65,9 @@ const result = await report.generate();
 if (!result?.files.some((file) => file.summary.lines.covered > 0)) {
   throw new Error(`Отчёт ${layer} пуст. Проверьте запуск тестов и наличие sourcemaps.`);
 }
+
+const minimumLines = { frontend: 90, backend: 97 }[layer];
+const { pct } = result.summary.lines;
+if (typeof pct !== 'number' || pct < minimumLines) {
+  throw new Error(`Покрытие строк ${layer} составило ${pct}%. Минимум: ${minimumLines}%.`);
+}
