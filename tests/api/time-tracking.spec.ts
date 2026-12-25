@@ -1,4 +1,6 @@
 import { prepareTimeFixture } from '../../fixtures/time-fixture';
+import { testData } from '../../fixtures/test-data';
+import { loginViaApi, sessionFor } from '../../utils/api-auth';
 
 describe('Личный табель сотрудника', () => {
   let fixture: Awaited<ReturnType<typeof prepareTimeFixture>>;
@@ -29,4 +31,29 @@ describe('Личный табель сотрудника', () => {
     const after = await api.get('/time-tracking/my').set('Authorization', employee.authorization).expect(200);
     expect(after.body).not.toContainEqual(expect.objectContaining({ id: entry.id }));
   });
+
+  it('разделяет записи двух сотрудников и доступ администратора', async () => {
+    const { api, employee, colleague, projectId, addEntry } = fixture;
+    const mine = await addEntry(employee.authorization, '2026-03-04', 2);
+    const other = await addEntry(colleague.authorization, '2026-03-04', 4);
+    const personal = await api.get('/time-tracking/my').set('Authorization', employee.authorization).expect(200);
+    expect(personal.body).toEqual([expect.objectContaining({ id: mine.id, userId: employee.id })]);
+
+    await api.get('/time-tracking').set('Authorization', employee.authorization).expect(403);
+    await api.get(`/time-tracking/project/${projectId}`).set('Authorization', employee.authorization).expect(403);
+    await api.get(`/time-tracking/user/${colleague.id}`).set('Authorization', employee.authorization).expect(403);
+    await api.put(`/time-tracking/${other.id}`).set('Authorization', employee.authorization)
+      .send({ hours: 5 }).expect(404);
+    await api.delete(`/time-tracking/${other.id}`).set('Authorization', employee.authorization).expect(404);
+    const colleagueEntries = await api.get('/time-tracking/my').set('Authorization', colleague.authorization).expect(200);
+    expect(colleagueEntries.body).toEqual([expect.objectContaining({ id: other.id, hours: 4 })]);
+
+    const admin = sessionFor(await loginViaApi(api, testData.users.admin));
+    const all = await api.get(`/time-tracking/project/${projectId}`).set('Authorization', admin).expect(200);
+    expect(all.body).toEqual(expect.arrayContaining([
+      expect.objectContaining({ id: mine.id }),
+      expect.objectContaining({ id: other.id }),
+    ]));
+  });
+
 });
