@@ -70,3 +70,17 @@ test('сотрудник может добавить, изменить и уда
   const response = await api.get('/time-tracking/my').set('Authorization', employee.authorization).expect(200);
   expect(response.body).toEqual([]);
 });
+
+test('после выхода и входа другого сотрудника виден только его табель', async ({ page, timeFixture }) => {
+  const { employee, colleague, addEntry } = timeFixture;
+  await addEntry(employee.authorization, '2026-03-02', 3);
+  await addEntry(colleague.authorization, '2026-03-02', 6);
+
+  const first = await openPersonalTimesheet(page, employee);
+  await expect(first.table.getByRole('cell', { name: '3 ч', exact: true })).toBeVisible();
+
+  await page.getByRole('button', { name: 'Выход', exact: true }).click();
+  const second = await openPersonalTimesheet(page, colleague);
+  await expect(second.table.getByRole('cell', { name: '6 ч', exact: true })).toBeVisible();
+  await expect(second.table.getByRole('cell', { name: '3 ч', exact: true })).toHaveCount(0);
+});
