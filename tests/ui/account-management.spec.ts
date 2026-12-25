@@ -102,3 +102,20 @@ test('суперадминистратор создаёт, редактируе�
     }
   }
 });
+
+test('регистрация с существующим адресом показывает конфликт и сохраняет введённые данные', async ({ page }) => {
+  await page.goto('/register');
+  await expect(page.getByRole('heading', { name: 'Регистрация' })).toBeVisible();
+  const email = testData.users.user.email;
+  const password = randomUUID();
+  await page.getByLabel('Имя', { exact: true }).fill('Существующий сотрудник');
+  await page.getByLabel('Email', { exact: true }).fill(email);
+  await page.getByLabel('Пароль', { exact: true }).fill(password);
+  await page.getByLabel('Подтверждение пароля', { exact: true }).fill(password);
+  await choose(page, page, 'Отдел', 'Тестовый отдел');
+  await choose(page, page, 'Должность', 'Тестовая должность');
+  await page.getByRole('button', { name: 'Зарегистрироваться' }).click();
+  await expect(page.getByText('Пользователь с таким email уже существует', { exact: true })).toBeVisible();
+  await expect(page).toHaveURL(/\/register$/);
+  await expect(page.getByLabel('Email', { exact: true })).toHaveValue(email);
+});
