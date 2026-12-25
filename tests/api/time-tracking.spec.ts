@@ -50,6 +50,15 @@ describe('Личный табель сотрудника', () => {
 
     const admin = sessionFor(await loginViaApi(api, testData.users.admin));
     const all = await api.get(`/time-tracking/project/${projectId}`).set('Authorization', admin).expect(200);
+    const company = await api.get('/time-tracking').set('Authorization', admin).expect(200);
+    expect(company.body).toContainEqual(expect.objectContaining({ id: mine.id, userId: employee.id }));
+    const byUser = await api.get(`/time-tracking/user/${employee.id}`).set('Authorization', admin)
+      .query({ from: '2026-03-04' }).expect(200);
+    expect(byUser.body).toContainEqual(expect.objectContaining({ id: mine.id }));
+    expect(byUser.body).not.toContainEqual(expect.objectContaining({ id: other.id }));
+    const ownByUser = await api.get(`/time-tracking/user/${employee.id}`).set('Authorization', employee.authorization)
+      .query({ to: '2026-03-03' }).expect(200);
+    expect(ownByUser.body).not.toContainEqual(expect.objectContaining({ id: mine.id }));
     expect(all.body).toEqual(expect.arrayContaining([
       expect.objectContaining({ id: mine.id }),
       expect.objectContaining({ id: other.id }),
@@ -67,6 +76,17 @@ describe('Личный табель сотрудника', () => {
     const { api, employee, projectId } = fixture;
     await api.post('/time-tracking').set('Authorization', employee.authorization)
       .send({ ...entry, projectId }).expect(400);
+  });
+
+  it('не создаёт запись без проекта или после удаления исходной записи', async () => {
+    const { api, employee, addEntry } = fixture;
+    await api.post('/time-tracking').set('Authorization', employee.authorization)
+      .send({ projectId: 2147483647, date: '2026-03-01', hours: 2 }).expect(404);
+    const entry = await addEntry(employee.authorization, '2026-03-09', 3);
+    await api.delete(`/time-tracking/${entry.id}`).set('Authorization', employee.authorization).expect(200);
+    await api.put(`/time-tracking/${entry.id}`).set('Authorization', employee.authorization)
+      .send({ hours: 4 }).expect(404);
+    await api.delete(`/time-tracking/${entry.id}`).set('Authorization', employee.authorization).expect(404);
   });
 
   it('отклоняет обратный период табеля', async () => {
