@@ -79,3 +79,70 @@ for (const catalog of catalogs) {
     }
   });
 }
+
+for (const catalog of catalogs) {
+  test(`${catalog.title}: ошибка сохранения сохраняет форму, а ошибка удаления оставляет запись`, async ({ page }) => {
+    const resource = `/${catalog.path}`;
+    const name = `Отказ ${catalog.path} ${randomUUID().slice(0, 8)}`;
+    const field = catalog.path === 'news' ? 'title' : 'name';
+    const api = createApiClient(testData.apiBaseUrl);
+    const authorization = sessionFor(await loginViaApi(api, testData.users.superAdmin));
+    const data = field === 'title'
+      ? { title: name, content: 'Содержимое контрольной новости' }
+      : { name, description: 'Контрольная запись', ...(catalog.path === 'projects' ? { startDate: '2025-03-01' } : {}) };
+    const { body: created } = await api.post(resource).set('Authorization', authorization).send(data).expect(201);
+
+    try {
+      const login = new LoginPage(page);
+      await login.open();
+      await login.login(testData.users.superAdmin.email, testData.users.superAdmin.password);
+      await expect(page.getByRole('heading', { name: /Добро пожаловать/ })).toBeVisible();
+      await page.goto('/admin');
+      await page.getByRole('heading', { name: catalog.title }).click();
+      await expect(page).toHaveURL(new RegExp(`/admin${resource}$`));
+
+      await page.route((url) => url.origin === new URL(testData.apiBaseUrl).origin &&
+        (url.pathname === resource || url.pathname === `${resource}/${created.id}`), (route) => {
+        const method = route.request().method();
+        if (['POST', 'PUT', 'DELETE'].includes(method)) {
+          return route.fulfill({ status: 503, json: { message: `Не выполнена операция ${method}` } });
+        }
+        return route.fallback();
+      });
+
+      await page.getByRole('button', { name: catalog.create }).first().click();
+      const create = page.getByRole('dialog', { name: catalog.create });
+      await create.getByLabel(catalog.field).fill(name + ' (черновик)');
+      await create.getByLabel(catalog.body, { exact: true }).fill('Сохранить после повторной попытки');
+      if (catalog.path === 'projects') {
+        await create.getByPlaceholder('Выберите дату начала').click();
+        await page.locator('.ant-picker-dropdown:visible').getByText('Сегодня', { exact: true }).click();
+      }
+      await create.getByRole('button', { name: 'Создать', exact: true }).click();
+      await expect(page.getByText('Не выполнена операция POST', { exact: true }).first()).toBeVisible();
+      await expect(create.getByLabel(catalog.field)).toHaveValue(name + ' (черновик)');
+      await create.getByRole('button', { name: 'Отмена', exact: true }).click();
+
+      const card = page.locator('.ant-card').filter({ has: page.getByText(name, { exact: true }) });
+      await card.getByRole('img', { name: 'edit' }).click();
+      const edit = page.getByRole('dialog', { name: catalog.edit });
+      const editName = catalog.path === 'positions'
+        ? edit.getByPlaceholder('Например: Frontend разработчик')
+        : edit.getByLabel(catalog.field);
+      await editName.fill(name + ' (не сохранено)');
+      await edit.getByRole('button', { name: 'Сохранить', exact: true }).click();
+      await expect(page.getByText('Не выполнена операция PUT', { exact: true }).first()).toBeVisible();
+      await expect(editName).toHaveValue(name + ' (не сохранено)');
+      await edit.getByRole('button', { name: 'Отмена', exact: true }).click();
+
+      await card.getByRole('img', { name: 'delete' }).click();
+      await page.getByRole('button', { name: catalog.confirm, exact: true }).click();
+      await expect(page.getByText('Не выполнена операция DELETE', { exact: true }).first()).toBeVisible();
+      await expect(card).toBeVisible();
+      const persisted = await api.get(`${resource}/${created.id}`).set('Authorization', authorization).expect(200);
+      expect(persisted.body[field]).toBe(name);
+    } finally {
+      await api.delete(`${resource}/${created.id}`).set('Authorization', authorization).expect(200);
+    }
+  });
+}
