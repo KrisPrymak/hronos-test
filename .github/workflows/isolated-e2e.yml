@@ -127,7 +127,7 @@ jobs:
       - name: Запустить браузерные тесты Playwright
         working-directory: tests
         run: |
-          npx playwright install --with-deps chromium
+          npx playwright install --with-deps chromium webkit
           npm run test:ui -- --workers=2
       - name: Сформировать отчёты покрытия
         if: always() && (steps.api_tests.outcome == 'success' || steps.api_tests.outcome == 'failure')
