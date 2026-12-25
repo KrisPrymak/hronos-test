@@ -50,7 +50,7 @@ for (const catalog of catalogs) {
       await expect(create).toBeHidden();
 
       const card = page.locator('.ant-card').filter({ has: page.getByText(name, { exact: true }) });
-      await card.getByRole('img', { name: 'edit' }).click();
+      await card.getByRole('button', { name: /^Редактировать «/ }).press('Enter');
       const edit = page.getByRole('dialog', { name: catalog.edit });
       const editPlaceholder = catalog.path === 'positions' ? 'Например: Frontend разработчик'
         : catalog.path === 'news' ? 'Введите заголовок новости' : undefined;
@@ -66,7 +66,7 @@ for (const catalog of catalogs) {
       await expect(page.getByText(updated, { exact: true })).toBeVisible();
       await page.goto(`/admin${resource}`);
       const updatedCard = page.locator('.ant-card').filter({ has: page.getByText(updated, { exact: true }) });
-      await updatedCard.getByRole('img', { name: 'delete' }).click();
+      await updatedCard.getByRole('button', { name: /^(Удалить|Архивировать) «/ }).press('Enter');
       await page.getByRole('button', { name: catalog.confirm, exact: true }).click();
       await expect(updatedCard).toHaveCount(0);
       await api.get(`${resource}/${id}`).set('Authorization', authorization).expect(404);
@@ -124,7 +124,7 @@ for (const catalog of catalogs) {
       await create.getByRole('button', { name: 'Отмена', exact: true }).click();
 
       const card = page.locator('.ant-card').filter({ has: page.getByText(name, { exact: true }) });
-      await card.getByRole('img', { name: 'edit' }).click();
+      await card.getByRole('button', { name: /^Редактировать «/ }).press('Enter');
       const edit = page.getByRole('dialog', { name: catalog.edit });
       const editPlaceholder = catalog.path === 'positions' ? 'Например: Frontend разработчик'
         : catalog.path === 'news' ? 'Введите заголовок новости' : undefined;
@@ -135,7 +135,7 @@ for (const catalog of catalogs) {
       await expect(editName).toHaveValue(name + ' (не сохранено)');
       await edit.getByRole('button', { name: 'Отмена', exact: true }).click();
 
-      await card.getByRole('img', { name: 'delete' }).click();
+      await card.getByRole('button', { name: /^(Удалить|Архивировать) «/ }).press('Enter');
       await page.getByRole('button', { name: catalog.confirm, exact: true }).click();
       await expect(page.getByText('Не выполнена операция DELETE', { exact: true }).first()).toBeVisible();
       await expect(card).toBeVisible();

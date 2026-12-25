@@ -51,9 +51,9 @@ test('администратор видит панель и новости, а �
   await login.open();
   await login.login(testData.users.admin.email, testData.users.admin.password);
   await expect(page.getByRole('heading', { name: /Добро пожаловать/ })).toBeVisible();
-  await page.goto('/admin');
+  await page.getByRole('menuitem', { name: /Панель администратора$/ }).press('Enter');
   await expect(page.getByRole('heading', { name: 'Панель администратора' })).toBeVisible();
-  await page.getByRole('heading', { name: 'Управление новостями' }).click();
+  await page.getByRole('link', { name: /Управление новостями/ }).press('Enter');
   await expect(page).toHaveURL(/\/admin\/news$/);
   await page.goto('/admin/users');
   await expect(page.getByRole('heading', { name: 'Доступ ограничен' })).toBeVisible();

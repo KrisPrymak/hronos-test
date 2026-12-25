@@ -80,7 +80,7 @@ test('суперадминистратор создаёт, редактируе�
     id = (await created.json()).id;
     const endpoint = `/users/${id}`;
     const card = page.locator('.ant-card').filter({ has: page.getByText(name, { exact: true }) });
-    await card.getByRole('img', { name: 'edit' }).click();
+    await card.getByRole('button', { name: /^Редактировать «/ }).press('Enter');
     const edit = page.getByRole('dialog', { name: 'Редактировать пользователя' });
     const updatedName = `${name} (обновлено)`;
     await edit.getByPlaceholder('Введите имя').fill(updatedName);
@@ -89,7 +89,7 @@ test('суперадминистратор создаёт, редактируе�
     expect((await api.get(endpoint).set('Authorization', superAdmin).expect(200)).body.name).toBe(updatedName);
 
     const updatedCard = page.locator('.ant-card').filter({ has: page.getByText(updatedName, { exact: true }) });
-    await updatedCard.getByRole('img', { name: 'delete' }).click();
+    await updatedCard.getByRole('button', { name: /^(Удалить|Архивировать) «/ }).press('Enter');
     await page.getByRole('button', { name: 'Архивировать', exact: true }).click();
     await expect(updatedCard).toHaveCount(0);
     await api.get(endpoint).set('Authorization', superAdmin).expect(404);
