@@ -1,4 +1,6 @@
-import { expect, test as base, type Page } from '@playwright/test';
+import type { Page } from '@playwright/test';
+
+import { expect, test as base } from '../../fixtures/ui-test';
 
 import { prepareTimeFixture } from '../../fixtures/time-fixture';
 import { LoginPage } from '../../pages/login.page';
