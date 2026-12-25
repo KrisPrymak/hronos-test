@@ -1,95 +1,43 @@
-import { testData } from "../../fixtures/test-data";
-import { createApiClient } from "../../utils/api-client";
+import { testData } from '../../fixtures/test-data';
+import { createApiClient } from '../../utils/api-client';
+import { loginViaApi, sessionFor } from '../../utils/api-auth';
 
 const api = createApiClient(testData.apiBaseUrl);
 
-function extractJwtToken(payload: unknown, text?: string): string {
-  if (typeof text === "string" && text.split(".").length === 3)
-    return text.trim();
-  if (typeof payload === "string" && payload.split(".").length === 3)
-    return payload.trim();
-
-  if (!payload || typeof payload !== "object") {
-    throw new Error("Login response is not an object/string");
-  }
-
-  const obj = payload as Record<string, unknown>;
-
-  const candidates = ["access_token", "accessToken", "token", "jwt"];
-  for (const key of candidates) {
-    const v = obj[key];
-    if (typeof v === "string" && v.split(".").length === 3) return v;
-  }
-
-  for (const v of Object.values(obj)) {
-    if (typeof v === "string" && v.split(".").length === 3) return v;
-  }
-
-  throw new Error(
-    `JWT token not found in body keys: ${Object.keys(obj).join(", ")}`,
-  );
-}
-
-describe("API: users/auth/work-time", () => {
-  it("POST /auth/login возвращает токен", async () => {
-    const res = await api
-      .post("/auth/login")
-      .send({
-        email: testData.users.admin.email,
-        password: testData.users.admin.password,
-      })
-      .expect((r) => {
-        if (r.status !== 200 && r.status !== 201) {
-          throw new Error(`Unexpected status: ${r.status}`);
-        }
-      });
-
-    const token = extractJwtToken(res.body, res.text);
-    expect(typeof token).toBe("string");
+describe('Авторизация и чтение данных', () => {
+  it('выдаёт JWT при входе сотрудника', async () => {
+    await loginViaApi(api, testData.users.user);
   });
 
-  it("GET /users возвращает список пользователей", async () => {
-    const login = await api
-      .post("/auth/login")
-      .send({
-        email: testData.users.admin.email,
-        password: testData.users.admin.password,
-      })
-      .expect((r) => {
-        if (r.status !== 200 && r.status !== 201) {
-          throw new Error(`Unexpected status: ${r.status}`);
-        }
-      });
-
-    const token = extractJwtToken(login.body, login.text);
-
-    const res = await api
-      .get("/users")
-      .set("Authorization", `Bearer ${token}`)
-      .expect(200);
-    expect(res.body).toBeDefined();
+  it('отклоняет неверный пароль', async () => {
+    await api.post('/auth/login')
+      .send({ email: testData.users.user.email, password: 'invalid-test-password' })
+      .expect(401);
   });
 
-  it("GET /work-time возвращает данные учета времени", async () => {
-    const login = await api
-      .post("/auth/login")
-      .send({
-        email: testData.users.admin.email,
-        password: testData.users.admin.password,
-      })
-      .expect((r) => {
-        if (r.status !== 200 && r.status !== 201) {
-          throw new Error(`Unexpected status: ${r.status}`);
-        }
-      });
-
-    const token = extractJwtToken(login.body, login.text);
-
-    // В текущем проекте "учет рабочего времени" реализован как /time-tracking.
-    const res = await api
-      .get("/time-tracking")
-      .set("Authorization", `Bearer ${token}`)
+  it('возвращает сотрудников в JSON', async () => {
+    const token = await loginViaApi(api, testData.users.user);
+    const response = await api.get('/users')
+      .set('Authorization', sessionFor(token))
+      .expect('Content-Type', /application\/json/)
       .expect(200);
-    expect(res.body).toBeDefined();
+    expect(response.body).toEqual(expect.arrayContaining([
+      expect.objectContaining({ id: expect.any(Number), email: testData.users.user.email }),
+    ]));
+  });
+
+  it('возвращает только личные записи вошедшего сотрудника', async () => {
+    const token = await loginViaApi(api, testData.users.user);
+    const response = await api.get('/time-tracking/my')
+      .set('Authorization', sessionFor(token))
+      .expect('Content-Type', /application\/json/)
+      .expect(200);
+    const identity = JSON.parse(Buffer.from(token.split('.')[1], 'base64url').toString('utf8'));
+    expect(Array.isArray(response.body)).toBe(true);
+    for (const entry of response.body) {
+      expect(entry.userId).toBe(identity.sub);
+      expect(entry.hours).toEqual(expect.any(Number));
+      expect(entry.date).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    }
   });
 });
