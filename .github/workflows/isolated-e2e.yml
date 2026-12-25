@@ -1,6 +1,8 @@
 name: Проверки Хроноса
 
 on:
+  push:
+    branches: [main]
   pull_request:
   workflow_dispatch:
     inputs:
@@ -42,6 +44,9 @@ jobs:
       API_BASE_URL: http://127.0.0.1:3001
       UI_BASE_URL: http://127.0.0.1:4173
       VITE_API_URL: http://127.0.0.1:3001
+      FRONTEND_URL: http://127.0.0.1:4173
+      RESEND_API_KEY: local-test-only
+      PASSWORD_RESET_FROM: local@example.test
       SUPERADMIN_EMAIL: super-admin@example.test
       ADMIN_EMAIL: admin@example.test
       USER_EMAIL: employee@example.test
@@ -76,21 +81,29 @@ jobs:
             echo "::add-mask::$value"
             echo "$name=$value" >> "$GITHUB_ENV"
           done
+      - name: Подготовить сбор покрытия и почтовую заглушку
+        run: |
+          echo "HRONOS_UI_COVERAGE_DIR=$RUNNER_TEMP/hronos-ui-v8" >> "$GITHUB_ENV"
+          echo "HRONOS_BACKEND_COVERAGE_DIR=$RUNNER_TEMP/hronos-api-v8" >> "$GITHUB_ENV"
+          echo "HRONOS_TEST_MAILBOX=$RUNNER_TEMP/hronos-mail.jsonl" >> "$GITHUB_ENV"
+          mkdir -p "$RUNNER_TEMP/hronos-ui-v8" "$RUNNER_TEMP/hronos-api-v8"
       - name: Проверить и запустить бэкенд
         working-directory: backend
         run: |
           npm ci
           npm run build
-          npm test -- --runInBand
           npm run migration:run
           npm run seed:test
-          npm run start:prod > "$RUNNER_TEMP/hronos-backend.log" 2>&1 &
+          NODE_V8_COVERAGE="$HRONOS_BACKEND_COVERAGE_DIR" node \
+            --require ../tests/scripts/backend-coverage.cjs \
+            --require ../tests/scripts/mock-mail.cjs dist/main > "$RUNNER_TEMP/hronos-backend.log" 2>&1 &
+          echo "HRONOS_BACKEND_PID=$!" >> "$GITHUB_ENV"
       - name: Проверить и запустить фронтенд
         working-directory: frontend
         run: |
           npm ci
           npm run lint
-          npm run build
+          npm run build -- --sourcemap
           npm run preview -- --host 127.0.0.1 --port 4173 --strictPort > "$RUNNER_TEMP/hronos-frontend.log" 2>&1 &
       - name: Дождаться готовности приложений
         run: |
@@ -104,6 +117,17 @@ jobs:
           npx playwright install --with-deps chromium
           npm run test:api -- --runInBand
           npm run test:ui -- --workers=2
+      - name: Сформировать отчёты покрытия
+        if: always() && env.HRONOS_BACKEND_PID != ''
+        working-directory: tests
+        run: |
+          kill -TERM "$HRONOS_BACKEND_PID"
+          for attempt in {1..20}; do
+            if ! kill -0 "$HRONOS_BACKEND_PID" 2>/dev/null; then break; fi
+            sleep 0.25
+          done
+          npm run coverage -- backend ../backend "$HRONOS_BACKEND_COVERAGE_DIR"
+          npm run coverage -- frontend ../frontend "$HRONOS_UI_COVERAGE_DIR"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -111,6 +135,7 @@ jobs:
           path: |
             tests/playwright-report/
             tests/allure-results/
+            tests/coverage/
             ${{ runner.temp }}/hronos-backend.log
             ${{ runner.temp }}/hronos-frontend.log
           if-no-files-found: ignore
