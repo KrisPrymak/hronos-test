@@ -110,22 +110,36 @@ test('отзыв из браузера появляется в списке ад
   }
 });
 
-test('личный кабинет отклоняет файл неподходящего типа и слишком большое изображение', async ({ page }) => {
-  const login = new LoginPage(page);
-  await login.open();
-  await login.login(testData.users.user.email, testData.users.user.password);
-  await expect(page.getByRole('heading', { name: /Добро пожаловать/ })).toBeVisible();
-  await page.goto('/profile');
-  await expect(page.getByRole('heading', { name: 'Личный кабинет' })).toBeVisible();
+const rejectedAvatars = [
+  { name: 'wrong.txt', mimeType: 'text/plain', buffer: Buffer.from('текст') },
+  { name: 'too-big.png', mimeType: 'image/png', buffer: Buffer.alloc(2 * 1024 * 1024) },
+];
 
-  const input = page.locator('input[type="file"]');
-  await input.setInputFiles({ name: 'wrong.txt', mimeType: 'text/plain', buffer: Buffer.from('текст') });
-  await expect(page.getByText('Можно загружать только изображения!')).toBeVisible();
-  await input.setInputFiles({ name: 'too-big.png', mimeType: 'image/png', buffer: Buffer.alloc(2 * 1024 * 1024) });
-  await expect(page.getByText('Размер изображения должен быть меньше 2MB!')).toBeVisible();
-  await expect(page.getByText('wrong.txt', { exact: true })).toHaveCount(0);
-  await expect(page.getByText('too-big.png', { exact: true })).toHaveCount(0);
-});
+for (const file of rejectedAvatars) {
+  test(`личный кабинет не отправляет файл ${file.name} как аватар`, async ({ page }) => {
+    const fixture = await prepareTimeFixture();
+    try {
+      const login = new LoginPage(page);
+      await login.open();
+      await login.login(fixture.employee.email, fixture.employee.password);
+      await expect(page.getByRole('heading', { name: /Добро пожаловать/ })).toBeVisible();
+      await page.goto('/profile');
+      await expect(page.getByRole('heading', { name: 'Личный кабинет' })).toBeVisible();
+      const saved = page.waitForResponse((response) =>
+        new URL(response.url()).pathname === `/users/${fixture.employee.id}` && response.request().method() === 'PUT',
+      );
+      await page.locator('input[type="file"]').setInputFiles(file);
+      await expect(page.getByText(file.name, { exact: true })).toHaveCount(0);
+      await page.getByRole('button', { name: /Сохранить изменения/i }).click();
+      const response = await saved;
+      expect(response.request().headers()['content-type']).toContain('application/json');
+      expect(response.status()).toBe(200);
+      expect((await response.json()).photo).toBeNull();
+    } finally {
+      await fixture.cleanup();
+    }
+  });
+}
 
 test('форма отзыва сохраняет текст при сбое отправки', async ({ page }) => {
   const login = new LoginPage(page);
