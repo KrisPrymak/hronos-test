@@ -11,7 +11,8 @@ import { createApiClient } from '../../utils/api-client';
 const api = createApiClient(testData.apiBaseUrl);
 
 async function choose(page: Page, form: Page | Locator, label: string, value: string) {
-  await form.getByRole('combobox', { name: label, exact: true }).click();
+  const combobox = form.getByRole('combobox', { name: new RegExp(`^(?:\\*\\s*)?${label}$`) });
+  await combobox.click({ timeout: 5000 });
   await page.getByText(value, { exact: true }).filter({ visible: true }).last().click();
 }
 

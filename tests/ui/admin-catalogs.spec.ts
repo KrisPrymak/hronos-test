@@ -38,7 +38,7 @@ for (const catalog of catalogs) {
       if (catalog.path === 'projects') {
         const date = create.getByPlaceholder('Выберите дату начала');
         await date.click();
-        await page.locator('.ant-picker-dropdown:visible').getByText('Today', { exact: true }).click();
+        await page.locator('.ant-picker-dropdown:visible').getByText('Сегодня', { exact: true }).click({ timeout: 5000 });
       }
       const response = page.waitForResponse((response) =>
         new URL(response.url()).pathname === resource && response.request().method() === 'POST',
