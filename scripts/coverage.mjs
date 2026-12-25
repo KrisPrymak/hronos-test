@@ -20,7 +20,7 @@ const report = new CoverageReport({
   name: `Хронос — ${layer}`,
   baseDir: project,
   outputDir,
-  reports: ['v8', 'json-summary', 'console-summary', 'lcovonly'],
+  reports: ['v8', 'v8-json', 'console-summary', 'lcovonly'],
   sourceFilter: isApplicationSource,
   all: {
     dir: join(project, 'src'),

@@ -5,7 +5,7 @@ const config: Config = {
   testEnvironment: 'node',
   testTimeout: 30_000,
   transform: {
-    '^.+\\.(t|j)s$': ['ts-jest', { tsconfig: '<rootDir>/tsconfig.json' }]
+    '^.+\\.ts$': ['ts-jest', { tsconfig: '<rootDir>/tsconfig.json' }]
   },
   moduleFileExtensions: ['ts', 'js', 'json'],
   verbose: true
