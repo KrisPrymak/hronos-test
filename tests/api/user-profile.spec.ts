@@ -24,3 +24,24 @@ it('сохраняет аватар своего профиля и возвра�
     await fixture.cleanup();
   }
 });
+
+it('отклоняет слишком большой или неподдерживаемый аватар и оставляет прежние данные', async () => {
+  const fixture = await prepareTimeFixture();
+  const { api, employee } = fixture;
+
+  try {
+    await api.put(`/users/${employee.id}`).set('Authorization', employee.authorization)
+      .field('name', 'Не применять')
+      .attach('file', Buffer.from('not a PNG'), { filename: 'wrong.png', contentType: 'image/png' })
+      .expect(400);
+    await api.put(`/users/${employee.id}`).set('Authorization', employee.authorization)
+      .attach('file', Buffer.alloc(2 * 1024 * 1024 + 1), { filename: 'big.png', contentType: 'image/png' })
+      .expect(413);
+    const profile = await api.get(`/users/${employee.id}`).set('Authorization', employee.authorization).expect(200);
+    expect(profile.body).toMatchObject({ name: 'Сотрудник А', photo: null });
+    await api.get('/users/avatars/invalid').expect(400);
+    await api.get('/users/avatars/00000000-0000-4000-8000-000000000001').expect(404);
+  } finally {
+    await fixture.cleanup();
+  }
+});
