@@ -83,7 +83,7 @@ test('суперадминистратор создаёт, редактируе�
     await card.getByRole('img', { name: 'edit' }).click();
     const edit = page.getByRole('dialog', { name: 'Редактировать пользователя' });
     const updatedName = `${name} (обновлено)`;
-    await edit.getByLabel('Имя', { exact: true }).fill(updatedName);
+    await edit.getByPlaceholder('Введите имя').fill(updatedName);
     await edit.getByRole('button', { name: 'Сохранить', exact: true }).click();
     await expect(edit).toBeHidden();
     expect((await api.get(endpoint).set('Authorization', superAdmin).expect(200)).body.name).toBe(updatedName);
