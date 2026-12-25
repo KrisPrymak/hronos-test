@@ -1,4 +1,4 @@
-import { readFile, readdir } from 'node:fs/promises';
+import { readFile, readdir, realpath } from 'node:fs/promises';
 import { basename, join, relative, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
@@ -10,7 +10,7 @@ if (!['frontend', 'backend'].includes(layer) || !projectPath || !rawPath) {
   throw new Error('Использование: npm run coverage -- <frontend|backend> <репозиторий> <каталог исходных данных>');
 }
 
-const project = resolve(projectPath);
+const project = await realpath(projectPath);
 const raw = resolve(rawPath);
 const outputDir = resolve('coverage', layer);
 const isApplicationSource = (path) =>
