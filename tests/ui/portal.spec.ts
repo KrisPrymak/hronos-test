@@ -109,3 +109,37 @@ test('отзыв из браузера появляется в списке ад
     if (id !== undefined) await api.delete(`/feedback/${id}`).set('Authorization', authorization).expect(200);
   }
 });
+
+test('личный кабинет отклоняет файл неподходящего типа и слишком большое изображение', async ({ page }) => {
+  const login = new LoginPage(page);
+  await login.open();
+  await login.login(testData.users.user.email, testData.users.user.password);
+  await expect(page.getByRole('heading', { name: /Добро пожаловать/ })).toBeVisible();
+  await page.goto('/profile');
+  await expect(page.getByRole('heading', { name: 'Личный кабинет' })).toBeVisible();
+
+  const input = page.locator('input[type="file"]');
+  await input.setInputFiles({ name: 'wrong.txt', mimeType: 'text/plain', buffer: Buffer.from('текст') });
+  await expect(page.getByText('Можно загружать только изображения!')).toBeVisible();
+  await input.setInputFiles({ name: 'too-big.png', mimeType: 'image/png', buffer: Buffer.alloc(2 * 1024 * 1024) });
+  await expect(page.getByText('Размер изображения должен быть меньше 2MB!')).toBeVisible();
+  await expect(page.getByText('wrong.txt', { exact: true })).toHaveCount(0);
+  await expect(page.getByText('too-big.png', { exact: true })).toHaveCount(0);
+});
+
+test('форма отзыва сохраняет текст при сбое отправки', async ({ page }) => {
+  const login = new LoginPage(page);
+  await login.open();
+  await login.login(testData.users.user.email, testData.users.user.password);
+  await expect(page.getByRole('heading', { name: /Добро пожаловать/ })).toBeVisible();
+  await page.goto('/feedback');
+  await page.route('**/feedback', (route) => route.request().method() === 'POST'
+    ? route.fulfill({ status: 503, json: { message: ['Не удалось отправить', 'Попробуйте ещё раз'] } })
+    : route.fallback());
+  const message = 'Пользователь не должен заново писать этот отзыв';
+  const text = page.getByLabel('Ваше сообщение');
+  await text.fill(message);
+  await page.getByRole('button', { name: /Отправить отзыв/i }).click();
+  await expect(page.getByText('Не удалось отправить, Попробуйте ещё раз', { exact: true })).toBeVisible();
+  await expect(text).toHaveValue(message);
+});
