@@ -85,6 +85,7 @@ jobs:
         run: |
           echo "HRONOS_UI_COVERAGE_DIR=$RUNNER_TEMP/hronos-ui-v8" >> "$GITHUB_ENV"
           echo "HRONOS_BACKEND_COVERAGE_DIR=$RUNNER_TEMP/hronos-api-v8" >> "$GITHUB_ENV"
+          echo "HRONOS_API_OPERATIONS_LOG=$RUNNER_TEMP/hronos-api-operations.jsonl" >> "$GITHUB_ENV"
           echo "HRONOS_TEST_MAILBOX=$RUNNER_TEMP/hronos-mail.jsonl" >> "$GITHUB_ENV"
           mkdir -p "$RUNNER_TEMP/hronos-ui-v8" "$RUNNER_TEMP/hronos-api-v8"
       - name: Проверить и запустить бэкенд
@@ -119,7 +120,8 @@ jobs:
           npm run typecheck
           HRONOS_BACKEND_ROOT="$GITHUB_WORKSPACE/backend" NODE_V8_COVERAGE="$HRONOS_BACKEND_COVERAGE_DIR" npm run test:unit
           npx playwright install --with-deps chromium
-          npm run test:api -- --runInBand
+          HRONOS_BACKEND_ROOT="$GITHUB_WORKSPACE/backend" npm run test:api -- --runInBand
+          npm run coverage:api
           npm run test:ui -- --workers=2
       - name: Сформировать отчёты покрытия
         if: always() && env.HRONOS_BACKEND_PID != ''
