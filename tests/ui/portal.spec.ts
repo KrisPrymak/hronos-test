@@ -96,6 +96,7 @@ test('отзыв из браузера появляется в списке ад
     await login.login(testData.users.user.email, testData.users.user.password);
     await expect(page.getByRole('heading', { name: /Добро пожаловать/ })).toBeVisible();
     await page.goto('/feedback');
+    await expect(page.getByText('Последние отзывы', { exact: true })).toHaveCount(0);
     await page.getByLabel('Ваше сообщение').fill(text);
     const response = page.waitForResponse((response) =>
       new URL(response.url()).pathname === '/feedback' && response.request().method() === 'POST',
@@ -104,6 +105,7 @@ test('отзыв из браузера появляется в списке ад
     const saved = await response;
     expect(saved.status()).toBe(201);
     id = (await saved.json()).id;
+    await expect(page.getByLabel('Ваше сообщение')).toHaveValue('');
 
     await page.context().clearCookies();
     await page.evaluate(() => localStorage.clear());
@@ -111,6 +113,7 @@ test('отзыв из браузера появляется в списке ад
     await login.login(testData.users.admin.email, testData.users.admin.password);
     await expect(page.getByRole('heading', { name: /Добро пожаловать/ })).toBeVisible();
     await page.goto('/feedback');
+    await expect(page.getByText('Последние отзывы', { exact: true })).toBeVisible();
     await expect(page.getByText(text, { exact: true })).toBeVisible();
     const feedback = await api.get(`/feedback/${id}`).set('Authorization', authorization).expect(200);
     expect(feedback.body).toMatchObject({ text, rating: 5, isRead: false });
