@@ -9,7 +9,8 @@
     "typecheck": "tsc --noEmit",
     "allure:open": "allure open ./allure-report",
     "allure:generate": "allure generate ./allure-results --clean -o ./allure-report",
-    "coverage": "node scripts/coverage.mjs"
+    "coverage": "node scripts/coverage.mjs",
+    "test:migrations": "node --test tests/backend/migrations.test.cjs"
   },
   "devDependencies": {
     "@playwright/test": "^1.55.0",
