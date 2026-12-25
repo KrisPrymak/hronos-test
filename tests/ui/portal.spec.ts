@@ -28,8 +28,9 @@ test('гостя перенаправляет на вход, сотрудник�
   const mobileViewport = { width: 390, height: 844 };
   await page.setViewportSize(mobileViewport);
   await page.goto('/');
-  // The compact layout currently suppresses the button text below 576px.
-  await page.locator('button[class*="burger-button"]').click();
+  const menu = page.getByRole('button', { name: 'Меню', exact: true });
+  await expect(menu.getByRole('img', { name: 'menu' })).toBeVisible();
+  await menu.click();
   await page.getByRole('menuitem', { name: /Сотрудники/i }).click();
   await expect(page).toHaveURL(/\/employees$/);
   await expect(page.getByRole('heading', { name: 'Сотрудники', exact: true })).toBeVisible();
