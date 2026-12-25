@@ -119,3 +119,40 @@ test('регистрация с существующим адресом пока
   await expect(page).toHaveURL(/\/register$/);
   await expect(page.getByLabel('Email', { exact: true })).toHaveValue(email);
 });
+
+test('сбой справочника и регистрации оставляет гостя на форме с введёнными данными', async ({ page }) => {
+  let catalogAvailable = false;
+  await page.route('**/departments', route => route.fulfill(catalogAvailable
+    ? { json: [{ id: 1, name: 'Отдел для регистрации' }] }
+    : { status: 401, json: { message: 'Не удалось загрузить отделы' } },
+  ));
+  await page.route('**/auth/register', route => route.fulfill({
+    status: 503,
+    json: { message: 'Сервис временно недоступен' },
+  }));
+
+  await page.goto('/register');
+  const email = page.getByLabel('Email', { exact: true });
+  const submit = page.getByRole('button', { name: 'Зарегистрироваться' });
+  await expect(page.getByRole('alert')).toContainText('Не удалось загрузить отделы и должности');
+  await expect(page).toHaveURL(/\/register$/);
+  await expect(submit).toBeDisabled();
+  await email.fill('registration-retry@example.test');
+  await page.getByLabel('Имя', { exact: true }).fill('Сотрудник для проверки');
+  await page.getByLabel('Пароль', { exact: true }).fill('local-test-password');
+  await page.getByLabel('Подтверждение пароля', { exact: true }).fill('local-test-password');
+
+  catalogAvailable = true;
+  await page.getByRole('button', { name: 'Повторить' }).click();
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  await expect(email).toHaveValue('registration-retry@example.test');
+  await choose(page, page, 'Отдел', 'Отдел для регистрации');
+  await choose(page, page, 'Должность', 'Тестовая должность');
+  await submit.click();
+
+  await expect(page.getByRole('alert')).toContainText('Не удалось связаться с сервисом регистрации');
+  await expect(page).toHaveURL(/\/register$/);
+  await expect(email).toHaveValue('registration-retry@example.test');
+  await expect(page.getByLabel('Пароль', { exact: true })).toHaveValue('local-test-password');
+  await expect(submit).toBeEnabled();
+});
