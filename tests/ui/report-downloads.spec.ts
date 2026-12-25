@@ -23,17 +23,18 @@ test('администратор скачивает отчёты по проек
     for (const [label, name, data] of [
       ['Проекты', 'projects', { name: 'Тестовый проект', description: 'Фикстура для автотестов' }],
       ['Сотрудники', 'users', { email: testData.users.user.email }],
-      ['Фидбек', 'feedback', feedback],
+      ['Отзывы', 'feedback', feedback],
     ] as const) {
+      const group = page.getByRole('group', { name: label, exact: true });
       const jsonEvent = page.waitForEvent('download');
-      await page.getByRole('button', { name: new RegExp(`${label} JSON$`) }).click();
+      await group.getByRole('button', { name: `${label} JSON`, exact: true }).click();
       const json = await jsonEvent;
       expect(json.suggestedFilename()).toBe(`${name}.json`);
       const contents = JSON.parse(await readFile(await json.path(), 'utf8'));
       expect(contents).toContainEqual(expect.objectContaining(data));
 
       const pdfEvent = page.waitForEvent('download');
-      await page.getByRole('button', { name: new RegExp(`${label} PDF$`) }).click();
+      await group.getByRole('button', { name: `${label} PDF`, exact: true }).click();
       const pdf = await pdfEvent;
       expect(pdf.suggestedFilename()).toBe(`${name}.pdf`);
       const bytes = await readFile(await pdf.path());
@@ -51,7 +52,7 @@ test('пустой набор сохраняется в JSON и не созда�
   await login.login(testData.users.admin.email, testData.users.admin.password);
   await page.getByRole('menuitem', { name: /Отчеты$/ }).click();
   const jsonEvent = page.waitForEvent('download');
-  await page.getByRole('button', { name: /Фидбек JSON$/ }).click();
+  await page.getByRole('button', { name: /Отзывы JSON$/ }).click();
   const file = await jsonEvent;
   expect(JSON.parse(await readFile(await file.path(), 'utf8'))).toEqual([]);
 
@@ -60,6 +61,6 @@ test('пустой набор сохраняется в JSON и не созда�
       if (error.name !== 'TimeoutError') throw error;
       return false;
     });
-  await page.getByRole('button', { name: /Фидбек PDF$/ }).click();
+  await page.getByRole('button', { name: /Отзывы PDF$/ }).click();
   expect(await pdfEvent).toBe(false);
 });
