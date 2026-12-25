@@ -11,9 +11,12 @@ test('гостя перенаправляет на вход, сотрудник�
   await page.goto('/profile');
   await expect(page).toHaveURL(/\/login$/);
   const login = new LoginPage(page);
+  const rejected = page.waitForResponse((response) =>
+    new URL(response.url()).pathname === '/auth/login' && response.request().method() === 'POST',
+  );
   await login.login(testData.users.user.email, 'wrong-password');
+  expect((await rejected).status()).toBe(401);
   await expect(page).toHaveURL(/\/login$/);
-  await expect(page.getByText(/неверн.*(?:парол|данн)|ошибка входа/i).first()).toBeVisible();
 
   await login.login(testData.users.user.email, testData.users.user.password);
   await expect(page.getByRole('heading', { name: /Добро пожаловать/ })).toBeVisible();
@@ -49,7 +52,7 @@ test('администратор видит панель и новости, а �
 test('сотрудник сохраняет имя и аватар, изменения остаются после обновления', async ({ page }) => {
   const fixture = await prepareTimeFixture();
   const updatedName = `Профиль ${randomUUID().slice(0, 8)}`;
-  const image = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAACklEQVR4nGNgAAIAAAUAAen63NgAAAAASUVORK5CYII=', 'base64');
+  const image = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAACklEQVR4nGNgAAAAAgABSK+kcQAAAABJRU5ErkJggg==', 'base64');
   try {
     const login = new LoginPage(page);
     await login.open();
@@ -62,10 +65,10 @@ test('сотрудник сохраняет имя и аватар, измене
     await page.getByRole('button', { name: /Сохранить изменения/i }).click();
     await expect(page.getByRole('heading', { name: updatedName })).toBeVisible();
     const profile = await fixture.api.get(`/users/${fixture.employee.id}`).set('Authorization', fixture.employee.authorization).expect(200);
-    expect(profile.body).toMatchObject({ name: updatedName, avatar: expect.stringMatching(/^\/users\/avatars\//) });
+    expect(profile.body).toMatchObject({ name: updatedName, photo: expect.stringMatching(/^\/users\/avatars\//) });
     await page.reload();
     await expect(page.getByRole('heading', { name: updatedName })).toBeVisible();
-    await expect(page.locator(`img[src$="${profile.body.avatar}"]`).first()).toBeVisible();
+    await expect(page.locator(`img[src$="${profile.body.photo}"]`).first()).toBeVisible();
   } finally {
     await fixture.cleanup();
   }

@@ -37,8 +37,8 @@ for (const catalog of catalogs) {
       await create.getByLabel(catalog.body, { exact: true }).fill('Содержимое создано через браузер');
       if (catalog.path === 'projects') {
         const date = create.getByPlaceholder('Выберите дату начала');
-        await date.fill('2025-03-01');
-        await date.press('Enter');
+        await date.click();
+        await page.locator('.ant-picker-dropdown:visible').getByText('Today', { exact: true }).click();
       }
       const response = page.waitForResponse((response) =>
         new URL(response.url()).pathname === resource && response.request().method() === 'POST',
@@ -52,12 +52,15 @@ for (const catalog of catalogs) {
       const card = page.locator('.ant-card').filter({ has: page.getByText(name, { exact: true }) });
       await card.getByRole('img', { name: 'edit' }).click();
       const edit = page.getByRole('dialog', { name: catalog.edit });
-      await expect(edit.getByLabel(catalog.field)).toHaveValue(name);
-      await edit.getByLabel(catalog.field).fill(updated);
+      const editName = catalog.path === 'positions'
+        ? edit.getByPlaceholder('Например: Frontend разработчик')
+        : edit.getByLabel(catalog.field);
+      await expect(editName).toHaveValue(name);
+      await editName.fill(updated);
       await edit.getByRole('button', { name: 'Сохранить', exact: true }).click();
       await expect(edit).toBeHidden();
       await expect(page.getByText(updated, { exact: true })).toBeVisible();
-      expect((await api.get(`${resource}/${id}`).expect(200)).body[field]).toBe(updated);
+      expect((await api.get(`${resource}/${id}`).set('Authorization', authorization).expect(200)).body[field]).toBe(updated);
 
       await page.goto(`/${catalog.publicPath}`);
       await expect(page.getByText(updated, { exact: true })).toBeVisible();
@@ -66,7 +69,7 @@ for (const catalog of catalogs) {
       await updatedCard.getByRole('img', { name: 'delete' }).click();
       await page.getByRole('button', { name: catalog.confirm, exact: true }).click();
       await expect(updatedCard).toHaveCount(0);
-      await api.get(`${resource}/${id}`).expect(404);
+      await api.get(`${resource}/${id}`).set('Authorization', authorization).expect(404);
       id = undefined;
     } finally {
       if (id !== undefined) {
