@@ -1,24 +1,32 @@
-export type UserCreds = {
-  email: string;
-  password: string;
-};
+import { requiredBaseUrl, requiredEnv } from '../utils/env';
+
+export type UserCreds = { email: string; password: string };
 
 export const testData = {
-  uiBaseUrl: process.env.UI_BASE_URL ?? 'https://hronos-fe.vercel.app',
-  apiBaseUrl: process.env.API_BASE_URL ?? 'https://hronos-be.vercel.app',
+  get uiBaseUrl() {
+    return requiredBaseUrl('UI_BASE_URL');
+  },
+  get apiBaseUrl() {
+    return requiredBaseUrl('API_BASE_URL');
+  },
   users: {
-    superAdmin: {
-      email: process.env.SUPERADMIN_EMAIL ?? 'superadmin@hronos.com',
-      password: process.env.SUPERADMIN_PASSWORD ?? 'password111'
+    get superAdmin(): UserCreds {
+      return {
+        email: requiredEnv('SUPERADMIN_EMAIL'),
+        password: requiredEnv('SUPERADMIN_PASSWORD'),
+      };
     },
-    admin: {
-      email: process.env.ADMIN_EMAIL ?? 'maria_ivanova_admin@hronos.com',
-      password: process.env.ADMIN_PASSWORD ?? 'password111'
+    get admin(): UserCreds {
+      return {
+        email: requiredEnv('ADMIN_EMAIL'),
+        password: requiredEnv('ADMIN_PASSWORD'),
+      };
     },
-    user: {
-      email: process.env.USER_EMAIL ?? 'anton_petrov_user@hronos.com',
-      password: process.env.USER_PASSWORD ?? 'password111'
-    }
-  } satisfies Record<string, UserCreds>
+    get user(): UserCreds {
+      return {
+        email: requiredEnv('USER_EMAIL'),
+        password: requiredEnv('USER_PASSWORD'),
+      };
+    },
+  },
 } as const;
-

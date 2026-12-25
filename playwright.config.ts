@@ -1,6 +1,8 @@
 import { defineConfig, devices } from '@playwright/test';
 
-const baseURL = process.env.UI_BASE_URL ?? 'https://hronos-fe.vercel.app';
+import { testData } from './fixtures/test-data';
+
+const baseURL = testData.uiBaseUrl;
 
 export default defineConfig({
   testDir: './tests/ui',
