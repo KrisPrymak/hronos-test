@@ -54,7 +54,7 @@ it('регистрирует сотрудника и проверяет дубл
   await api.post('/auth/login').send(request).expect(401);
 });
 
-it('применяет изменение роли к действующей сессии и защищает административные записи', async () => {
+it('требует повторного входа после изменения роли и защищает административные записи', async () => {
   const credentials = { email: `${randomUUID()}@example.test`, password: randomUUID() };
   const employee = await api.post('/users').set('Authorization', superAdmin)
     .field('name', 'Пользователь для проверки роли')
@@ -79,9 +79,13 @@ it('применяет изменение роли к действующей с�
 
     await api.get('/reports/users/json').set('Authorization', member).expect(403);
     expect((await api.put(`${item}/role`).set('Authorization', superAdmin).send({ role: 'admin' }).expect(200)).body.role).toBe('admin');
-    await api.get('/reports/users/json').set('Authorization', member).expect(200);
+    await api.get('/reports/users/json').set('Authorization', member).expect(401);
+    const promoted = sessionFor(await loginViaApi(api, credentials));
+    await api.get('/reports/users/json').set('Authorization', promoted).expect(200);
     await api.put(`${item}/role`).set('Authorization', superAdmin).send({ role: 'user' }).expect(200);
-    await api.get('/reports/users/json').set('Authorization', member).expect(403);
+    await api.get('/reports/users/json').set('Authorization', promoted).expect(401);
+    const demoted = sessionFor(await loginViaApi(api, credentials));
+    await api.get('/reports/users/json').set('Authorization', demoted).expect(403);
   } finally {
     await api.delete(item).set('Authorization', superAdmin).expect(200);
   }

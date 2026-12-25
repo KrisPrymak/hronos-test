@@ -22,21 +22,21 @@ it('администратор публикует, меняет и удаляе�
   const item = `/news/${created.id}`;
   try {
     expect(created).toMatchObject({ ...data, author: 'Система' });
-    expect((await api.get(item).expect(200)).body).toMatchObject(data);
-    expect((await api.get('/news').expect(200)).body).toContainEqual(expect.objectContaining(data));
+    expect((await api.get(item).set('Authorization', employee).expect(200)).body).toMatchObject(data);
+    expect((await api.get('/news').set('Authorization', employee).expect(200)).body).toContainEqual(expect.objectContaining(data));
 
     const edited = { title: `${data.title} (обновлено)`, content: 'Новый срок сдачи табеля' };
     await api.put(item).set('Authorization', employee).send(edited).expect(403);
     await api.delete(item).set('Authorization', employee).expect(403);
     expect((await api.put(item).set('Authorization', admin).send(edited).expect(200)).body).toMatchObject(edited);
-    expect((await api.get(item).expect(200)).body).toMatchObject(edited);
+    expect((await api.get(item).set('Authorization', employee).expect(200)).body).toMatchObject(edited);
   } finally {
     await api.delete(item).set('Authorization', admin).expect(200);
   }
-  await api.get(item).expect(404);
+  await api.get(item).set('Authorization', employee).expect(404);
   await api.put(item).set('Authorization', admin).send(data).expect(404);
   await api.delete(item).set('Authorization', admin).expect(404);
-  await api.get('/news/invalid').expect(400);
+  await api.get('/news/invalid').set('Authorization', employee).expect(400);
   await api.put('/news/invalid').set('Authorization', admin).send(data).expect(400);
   await api.delete('/news/invalid').set('Authorization', admin).expect(400);
 });

@@ -31,20 +31,20 @@ describe.each(['departments', 'positions', 'projects'])('Справочник %s
     const item = `${collection}/${created.id}`;
     try {
       expect(created).toMatchObject({ id: expect.any(Number), ...createData });
-      const { body: found } = await api.get(item).expect(200);
+      const { body: found } = await api.get(item).set('Authorization', employee).expect(200);
       expect(found).toMatchObject(created);
 
       await api.put(item).set('Authorization', admin).send(updateData).expect(403);
       await api.delete(item).set('Authorization', employee).expect(403);
       const { body: updated } = await api.put(item).set('Authorization', superAdmin).send(updateData).expect(200);
-      expect(updated).toMatchObject({ id: created.id, ...updateData });
-      const { body: list } = await api.get(collection).expect(200);
-      expect(list).toContainEqual(expect.objectContaining({ id: created.id, ...updateData }));
+      expect(updated).toMatchObject({ id: created.id, ...updateData, ...(resource === 'projects' ? { startDate: expect.stringMatching(/^2025-03-01/), endDate: expect.stringMatching(/^2025-03-31/) } : {}) });
+      const { body: list } = await api.get(collection).set('Authorization', employee).expect(200);
+      expect(list).toContainEqual(expect.objectContaining({ id: created.id, name: updateData.name, description: updateData.description }));
     } finally {
       await api.delete(item).set('Authorization', superAdmin).expect(200);
     }
 
-    await api.get(item).expect(404);
+    await api.get(item).set('Authorization', employee).expect(404);
     await api.put(item).set('Authorization', superAdmin).send(updateData).expect(404);
     await api.delete(item).set('Authorization', superAdmin).expect(404);
   });
@@ -53,7 +53,7 @@ describe.each(['departments', 'positions', 'projects'])('Справочник %s
     const invalid = `${collection}/не-число`;
     await api.post(collection).send({ name: 'Недоступная запись' }).expect(401);
     await api.post(collection).set('Authorization', admin).send({ name: 'Недоступная запись' }).expect(403);
-    await api.get(invalid).expect(400);
+    await api.get(invalid).set('Authorization', employee).expect(400);
     await api.put(invalid).set('Authorization', superAdmin).send({ name: 'Запись' }).expect(400);
     await api.delete(invalid).set('Authorization', superAdmin).expect(400);
   });

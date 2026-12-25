@@ -25,7 +25,7 @@ it('выгружает сотрудников, проекты и отзывы в
       expect(json.body).toContainEqual(expect.objectContaining(resource.json));
       const csv = await api.get(`${endpoint}/csv`).set('Authorization', admin).expect(200).expect('Content-Type', /text\/csv/);
       expect(csv.headers['content-disposition']).toBe(`attachment; filename="${resource.name}-report.csv"`);
-      expect(csv.text.trimStart().split(/\r?\n/, 1)[0]).toBe(resource.header);
+      expect(csv.text.trimStart().split(/\r?\n/, 1)[0]).toBe(resource.header.split(',').map((column) => `"${column}"`).join(','));
       expect(csv.text).toContain(resource.csv);
       await api.get(`${endpoint}/json`).set('Authorization', employee).expect(403);
       await api.get(`${endpoint}/csv`).set('Authorization', employee).expect(403);
