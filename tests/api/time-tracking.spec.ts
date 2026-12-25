@@ -56,4 +56,23 @@ describe('Личный табель сотрудника', () => {
     ]));
   });
 
+
+  it.each([
+    { date: '2026-02-29', hours: 2 },
+    { date: '2026-03-08T00:00:00Z', hours: 2 },
+    { date: '2026-03-08', hours: 0 },
+    { date: '2026-03-08', hours: 24.01 },
+    { date: '2026-03-08', hours: 1.125 },
+  ])('отклоняет запись %o', async (entry) => {
+    const { api, employee, projectId } = fixture;
+    await api.post('/time-tracking').set('Authorization', employee.authorization)
+      .send({ ...entry, projectId }).expect(400);
+  });
+
+  it('отклоняет обратный период табеля', async () => {
+    const { api, employee } = fixture;
+    await api.get('/time-tracking/my').set('Authorization', employee.authorization)
+      .query({ from: '2026-03-20', to: '2026-03-19' }).expect(400);
+  });
+
 });
