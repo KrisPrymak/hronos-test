@@ -80,8 +80,10 @@ test('тему можно переключить из мобильного ме�
   await expect(toggle).toHaveAttribute('aria-pressed', 'true');
   await expect(drawer).toHaveCSS('background-color', 'rgb(31, 31, 31)');
 
-  await drawer.getByRole('button', { name: 'Закрыть', exact: true }).click();
+  await expect(toggle).toBeFocused();
+  await page.keyboard.press('Escape');
   await expect(drawer).toBeHidden();
+  await expect(menu).toBeFocused();
   await page.reload();
   await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(20, 26, 35)');
   await menu.click();
