@@ -105,8 +105,10 @@ test('мобильный выбор периода помещается и пе�
   await expect(popup).toBeVisible();
   await fitsHorizontally(popup);
   await popup.locator('td[title="2026-03-01"]').click();
+  await expect(popup).toHaveCount(0);
   await end.click();
   await popup.locator('td[title="2026-03-31"]').click();
+  await expect(popup).toHaveCount(0);
   for (const width of [640, 768]) {
     await page.setViewportSize({ width, height: 680 });
     await expect(start).toHaveValue('01.03.2026');
@@ -116,11 +118,25 @@ test('мобильный выбор периода помещается и пе�
     await expect(popup).toBeVisible();
     await fitsHorizontally(popup);
     await page.getByText('Рабочее время за период', { exact: true }).click();
+    await expect(popup).toHaveCount(0);
     await noPageOverflow(page);
   }
+  await page.setViewportSize({ width: 375, height: 720 });
+  await page.route('**/reports/time-tracking/json?*', route => route.fulfill({ json: [{
+    userId: 1, employee: 'Сотрудник с длинным именем для проверки таблицы',
+    projectId: 1, project: 'Проект с длинным названием для проверки таблицы', hours: 2,
+  }] }));
   const response = page.waitForResponse(/\/reports\/time-tracking\/json\?/);
   await page.getByRole('button', { name: 'Сформировать отчёт' }).click();
-  expect((await response).ok()).toBe(true);
+  expect(Object.fromEntries(new URL((await response).url()).searchParams))
+    .toEqual({ from: '2026-03-01', to: '2026-03-31' });
+  const result = page.getByRole('table').locator('..');
+  await expect(result.getByRole('columnheader', { name: 'Часы' })).toBeVisible();
+  expect(await result.evaluate((container) => {
+    container.scrollLeft = container.scrollWidth;
+    return container.scrollLeft;
+  })).toBeGreaterThan(0);
+  await noPageOverflow(page);
 });
 
 test('низкое меню доступно, а поворот сохраняет форму табеля и тему', async ({ page, isMobile }) => {
@@ -143,7 +159,7 @@ test('низкое меню доступно, а поворот сохраняе
   const hours = dialog.getByRole('spinbutton', { name: 'Количество часов' });
   await hours.fill('2');
   await page.setViewportSize({ width: 375, height: 700 });
-  await expect(hours).toHaveValue('2');
+  await expect(hours).toHaveAttribute('aria-valuenow', '2');
   await fitsHorizontally(dialog);
   await dialog.getByRole('button', { name: 'Close', exact: true }).click();
   await expect(dialog).toBeHidden();
