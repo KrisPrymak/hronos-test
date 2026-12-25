@@ -7,7 +7,7 @@ export class EmployeesPage {
 
   constructor(page: Page) {
     this.page = page;
-    this.employeesMenuItem = page.getByRole('menuitem', { name: 'Сотрудники', exact: true });
+    this.employeesMenuItem = page.getByRole('menuitem', { name: /Сотрудники$/ });
     this.table = page.getByRole('table').filter({ has: page.getByRole('columnheader', { name: 'Сотрудник' }) });
 
   }

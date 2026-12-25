@@ -16,7 +16,7 @@ test('название проекта из API видно на странице 
   const login = new LoginPage(page);
   await login.open();
   await login.login(testData.users.user.email, testData.users.user.password);
-  await page.getByRole('menuitem', { name: 'Проектная деятельность', exact: true }).click();
+  await page.getByRole('menuitem', { name: /Проектная деятельность$/ }).click();
   await expect(page.getByText('Тестовый проект', { exact: true })).toBeVisible();
 });
 
@@ -31,6 +31,6 @@ test('заголовок новости из API видно на страниц�
   const login = new LoginPage(page);
   await login.open();
   await login.login(testData.users.user.email, testData.users.user.password);
-  await page.getByRole('menuitem', { name: 'Новости', exact: true }).click();
+  await page.getByRole('menuitem', { name: /Новости$/ }).click();
   await expect(page.getByText('Тестовая новость', { exact: true })).toBeVisible();
 });

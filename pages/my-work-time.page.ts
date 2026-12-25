@@ -7,7 +7,7 @@ export class MyWorkTimePage {
 
   constructor(page: Page) {
     this.page = page;
-    this.myWorkTimeMenuItem = page.getByRole('menuitem', { name: 'Мое рабочее время', exact: true });
+    this.myWorkTimeMenuItem = page.getByRole('menuitem', { name: /Мое рабочее время$/ });
     this.table = page.getByRole('table').filter({ has: page.getByRole('columnheader', { name: 'Часы' }) });
 
   }
